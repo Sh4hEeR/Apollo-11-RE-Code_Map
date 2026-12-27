@@ -10,9 +10,11 @@
 
 **An interactive map of the software that landed Apollo 11 on the Moon.**
 
+### [🚀 Open the live map](https://sh4heer.github.io/Apollo-11-RE-Code_Map/)
+
 [Features](#features) · [Run it locally](#run-it-locally) · [Reading the map](#reading-the-map) · [Edit and rebuild](#edit-and-rebuild) · [License](#license)
 
-<img src="images/code-map.jpg" alt="The code map: nine source files drawn as planets on a starry background, joined by colored arrows" width="800">
+<a href="https://sh4heer.github.io/Apollo-11-RE-Code_Map/"><img src="images/code-map.jpg" alt="The code map: nine source files drawn as planets on a starry background, joined by colored arrows" width="800"></a>
 
 Made by **Sh4hEeR**
 
