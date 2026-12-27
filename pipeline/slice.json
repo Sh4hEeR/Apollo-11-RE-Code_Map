@@ -1,0 +1,23 @@
+{
+  "repo": "https://github.com/chrislgarry/Apollo-11",
+  "commit": "d2474c779319edc653d745d397222b99431ca57f",
+  "categories": {
+    "guidance": "Landing guidance",
+    "engine": "Engine and throttle",
+    "system": "Operating system",
+    "memory": "Shared memory"
+  },
+  "programs": {
+    "Luminary099": [
+      { "file": "THE_LUNAR_LANDING", "position": [330, 0], "portrait": [100, -75] },
+      { "file": "LUNAR_LANDING_GUIDANCE_EQUATIONS", "position": [850, 60], "portrait": [340, 40] },
+      { "file": "THROTTLE_CONTROL_ROUTINES", "position": [1290, 150], "portrait": [530, 190] },
+      { "file": "BURN_BABY_BURN--MASTER_IGNITION_ROUTINE", "position": [90, 210], "portrait": [60, 210] },
+      { "file": "WAITLIST", "position": [970, 430], "portrait": [476, 460] },
+      { "file": "EXECUTIVE", "position": [600, 450], "portrait": [232, 460] },
+      { "file": "ALARM_AND_ABORT", "position": [260, 640], "portrait": [190, 660] },
+      { "file": "INTER-BANK_COMMUNICATION", "position": [-20, 500], "portrait": [0, 530] },
+      { "file": "ERASABLE_ASSIGNMENTS", "position": [780, 690], "portrait": [430, 760] }
+    ]
+  }
+}

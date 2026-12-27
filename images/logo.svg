@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="254 -46 800 800" width="800" height="800" role="img" aria-label="Apollo 11:RE logo: an eight-pointed star above a crescent moon">
+  <defs>
+    <path id="front" d="M654 153 748 103 698 197 748 291 654 241 560 291 610 197 560 103Z"/>
+    <mask id="gap" maskUnits="userSpaceOnUse" x="358" y="58" width="592" height="592">
+      <path fill="#fff" d="M358 58h592v592H358z"/>
+      <use href="#front" fill="#000" stroke="#000" stroke-width="26" stroke-linejoin="round"/>
+    </mask>
+    <clipPath id="moon"><path d="M378 299A282 282 0 1 0 930 299A300 300 0 0 1 378 299Z"/></clipPath>
+  </defs>
+  <path fill="#05060c" d="M254-46h800v800H254z"/>
+  <g fill="#ffd23f" stroke="#ffd23f" stroke-width="6" stroke-linejoin="round">
+    <path mask="url(#gap)" d="M654 72 686 165 779 197 686 229 654 322 622 229 529 197 622 165Z"/>
+    <use href="#front"/>
+  </g>
+  <path fill="#f4f5fa" d="M378 299A282 282 0 1 0 930 299A300 300 0 0 1 378 299Z"/>
+  <g fill="#c3c7d4" clip-path="url(#moon)">
+    <circle cx="468" cy="470" r="33"/>
+    <circle cx="522" cy="606" r="33"/>
+    <circle cx="692" cy="556" r="33"/>
+    <circle cx="846" cy="428" r="33"/>
+  </g>
+</svg>

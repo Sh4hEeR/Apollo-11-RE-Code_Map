@@ -1,0 +1,7 @@
+# Local clone of the source being analysed (see README)
+/Apollo-11/
+__pycache__/
+*.pyc
+
+# Local editor and preview settings
+/.claude/

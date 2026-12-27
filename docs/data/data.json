@@ -1,0 +1,6043 @@
+{
+ "schemaVersion": 1,
+ "source": {
+  "repo": "https://github.com/chrislgarry/Apollo-11",
+  "commit": "d2474c779319edc653d745d397222b99431ca57f"
+ },
+ "categories": {
+  "guidance": "Landing guidance",
+  "engine": "Engine and throttle",
+  "system": "Operating system",
+  "memory": "Shared memory"
+ },
+ "edgeTypes": {
+  "call": {
+   "label": "Subroutine call",
+   "description": "TC: run a routine, then come back",
+   "defaultVisible": true
+  },
+  "jump": {
+   "label": "Jump / branch",
+   "description": "TCF, BZF, BZMF: go there and don't come back",
+   "defaultVisible": true
+  },
+  "bank": {
+   "label": "Cross-bank transfer",
+   "description": "Reaches a routine in another memory bank",
+   "defaultVisible": true
+  },
+  "schedule": {
+   "label": "Scheduled job / task",
+   "description": "Asks the system to run a routine later",
+   "defaultVisible": true
+  },
+  "interpretive": {
+   "label": "Interpreter call",
+   "description": "CALL, GOTO or RTB in the interpretive math language",
+   "defaultVisible": true
+  },
+  "memory": {
+   "label": "Shared memory",
+   "description": "Reads or writes a variable or constant defined there",
+   "defaultVisible": false
+  }
+ },
+ "nodes": [
+  {
+   "id": "Luminary099/THE_LUNAR_LANDING",
+   "label": "The Lunar Landing",
+   "program": "Luminary099",
+   "file": "THE_LUNAR_LANDING.agc",
+   "category": "guidance",
+   "icon": "moon",
+   "body": "moon",
+   "lines": 335,
+   "githubUrl": "https://github.com/chrislgarry/Apollo-11/blob/d2474c779319edc653d745d397222b99431ca57f/Luminary099/THE_LUNAR_LANDING.agc",
+   "summary": "Starts program P63, the braking phase. It works out when to light the descent engine, helps the crew align and turn the spacecraft, then hands over to the ignition routine. It also holds P68, which confirms the landing.",
+   "pseudocode": [
+    {
+     "routine": "P63LM",
+     "line": 40,
+     "text": "save a restart point\ncheck that the inertial platform is ready\ntell the ignition routine to use the P63 table\nset the thrust monitor's limits\nmark guidance as \"ignition planning\" (phase -1)\nturn off the radar tracking signal\nclear old flags, stop programs P20 and P25, and mark that we are over the Moon"
+    },
+    {
+     "routine": "IGNALG",
+     "line": 77,
+     "text": "work out where the landing site will be at the planned landing time\npredict the LM's position and speed about 664 seconds before that\nallow up to 40 rounds of refinement\nset starting values for the guidance matrix and time-to-go"
+    },
+    {
+     "routine": "IGNALOOP",
+     "line": 110,
+     "text": "convert the predicted position and speed into platform coordinates\ncompute lunar gravity at that point\nrun three passes of the landing guidance\n(guidance returns to DDUMCALC)"
+    },
+    {
+     "routine": "DDUMCALC",
+     "line": 135,
+     "text": "compute how far off the ignition time guess is\nadd that correction to the guess\nIF the correction is small enough:\n    go to DDUMGOOD\npredict the LM's position and speed at the new time\ngo back to IGNALOOP"
+    },
+    {
+     "routine": "DDUMGOOD",
+     "line": 187,
+     "text": "ignition time = final guess - time until throttle-up\ncompute how far the landing site will be from the LM's orbital plane\nsave the thrust direction for the turn to burn attitude"
+    },
+    {
+     "routine": "ASTNCLOK",
+     "line": 207,
+     "text": "start the countdown clock display and end this job\n(the program continues at ASTNRET when the astronaut responds)"
+    },
+    {
+     "routine": "ASTNRET",
+     "line": 212,
+     "text": "offer the astronaut a fine alignment of the platform\nturn the LM to point the engine in the burn direction"
+    },
+    {
+     "routine": "P63SPOT3",
+     "line": 239,
+     "text": "WHILE the landing radar antenna is not in position 1:\n    ask the astronaut to move it\n    IF the astronaut answers \"terminate\": leave the program\n    IF the astronaut answers \"proceed\": check the antenna again\n    IF the astronaut answers \"enter\": continue anyway"
+    },
+    {
+     "routine": "P63SPOT4",
+     "line": 251,
+     "text": "prepare the landing radar\njump to BURNBABY, the ignition routine\n(original comment: \"OFF TO SEE THE WIZARD...\")"
+    },
+    {
+     "routine": "LANDJUNK",
+     "line": 286,
+     "text": "(P68: landing confirmation)\nclear the attitude error and allow a loose 5-degree deadband\nmark that the LM is on the surface and that aborts are no longer allowed\ncompute latitude, longitude and altitude from the final position\nsave that position as the landing site\nshow it to the astronaut\nsave the LM's orientation for later alignment on the surface\nreturn to idle (P00)"
+    }
+   ],
+   "pseudocodeStatus": "draft",
+   "outsideLinks": 20,
+   "relayedCalls": 0,
+   "position": [
+    330,
+    0
+   ],
+   "portrait": [
+    100,
+    -75
+   ]
+  },
+  {
+   "id": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS",
+   "label": "Landing Guidance Equations",
+   "program": "Luminary099",
+   "file": "LUNAR_LANDING_GUIDANCE_EQUATIONS.agc",
+   "category": "guidance",
+   "icon": "target",
+   "body": "ringed",
+   "lines": 1474,
+   "githubUrl": "https://github.com/chrislgarry/Apollo-11/blob/d2474c779319edc653d745d397222b99431ca57f/Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS.agc",
+   "summary": "The guidance loop that flies the LM down to the surface. On each pass it checks the astronaut's switches, updates the landing site, computes the thrust and direction needed, and commands the throttle and autopilot.",
+   "pseudocode": [
+    {
+     "routine": "LUNLAND",
+     "line": 117,
+     "text": "(normal entry, once per guidance cycle)\nsave a restart point\ncontinue at GUILDEN"
+    },
+    {
+     "routine": "GUILDEN",
+     "line": 134,
+     "text": "IF the astronaut has selected manual throttle: start P67\nELSE IF we were in P67: start P66\nELSE continue at STABL?"
+    },
+    {
+     "routine": "STABL?",
+     "line": 194,
+     "text": "IF attitude-hold is off: continue automatic guidance\nELSE IF already in P66: continue P66\nELSE IF the rate-of-descent switch was clicked: start P66\nELSE continue automatic guidance"
+    },
+    {
+     "routine": "STARTP66",
+     "line": 143,
+     "text": "desired descent rate = current descent rate\nreset the accelerometer history and throttle memory\nswitch to the vertical phase"
+    },
+    {
+     "routine": "GUILDRET",
+     "line": 224,
+     "text": "clear the rate-of-descent click count\nsave the previous pass time and read the new one\nIF this is the first pass of a phase:\n    run that phase's start-up routine"
+    },
+    {
+     "routine": "STARTP64",
+     "line": 260,
+     "text": "announce program P64, the approach phase\nadjust the time-to-go for the new target\nstart listening for landing-site changes from the hand controller"
+    },
+    {
+     "routine": "TTFINCR",
+     "line": 288,
+     "text": "time-to-go += time since the last pass\nmove the landing site to account for the Moon's rotation\nupdate the time displays"
+    },
+    {
+     "routine": "REDESIG",
+     "line": 335,
+     "text": "IF the astronaut may move the landing site and time remains:\n    collect the hand-controller clicks\n    shift the line of sight by those angles\n    keep the new point safely below the horizon\n    landing site = where that line meets the surface"
+    },
+    {
+     "routine": "RGVGCALC",
+     "line": 442,
+     "text": "compute velocity relative to the Moon's surface\nconvert position and velocity into landing-site coordinates\ncompute horizontal speed, range and look angle for the displays"
+    },
+    {
+     "routine": "TTF/8CL",
+     "line": 489,
+     "text": "build a cubic equation from the current state and the phase target\nsolve it for the time-to-go, starting from the last value\nIF no solution is found:\n    raise alarm 1406\n    (during ignition planning: abort to P00)\n    (during flight: hold attitude and continue)"
+    },
+    {
+     "routine": "QUADGUID",
+     "line": 546,
+     "text": "acceleration needed = target acceleration\n    + 6 x (target velocity + current velocity) / time-to-go\n    + 12 x (target position - current position) / time-to-go squared\n(the terms are adjusted slightly for system lag)"
+    },
+    {
+     "routine": "AFCCALC1",
+     "line": 600,
+     "text": "convert the needed acceleration back to platform coordinates\nsubtract gravity to get the thrust acceleration\nlimit the horizontal part to what the engine can deliver"
+    },
+    {
+     "routine": "CGCALC",
+     "line": 641,
+     "text": "IF the phase target is not too close:\n    rebuild the landing-site coordinate axes"
+    },
+    {
+     "routine": "EXTLOGIC",
+     "line": 692,
+     "text": "IF time-to-go has reached this phase's end point:\n    move to the next phase\nleave through this phase's exit routine"
+    },
+    {
+     "routine": "EXNORM",
+     "line": 748,
+     "text": "point the window at the landing site\nblend towards straight ahead when the line of sight nears the thrust axis"
+    },
+    {
+     "routine": "STEER?",
+     "line": 799,
+     "text": "IF steering is off: stop any rotation (unless in attitude hold)\nELSE IF the arithmetic overflowed:\n    raise alarm 1410\n    stop any rotation (unless in attitude hold)\nELSE:\n    set the throttle\n    send the desired attitude to the autopilot"
+    },
+    {
+     "routine": "DISPEXIT",
+     "line": 835,
+     "text": "IF nothing else needs the display:\n    show the display for the current phase\nend this job"
+    },
+    {
+     "routine": "P65VERT",
+     "line": 907,
+     "text": "(automatic vertical descent)\nacceleration needed = (final velocity - current velocity) / time constant\ncontinue at AFCCALC1"
+    },
+    {
+     "routine": "P66VERTA",
+     "line": 941,
+     "text": "(astronaut controls the descent rate)\nschedule RODTASK to repeat the calculation one second from now\ncontinue at RODCOMP"
+    },
+    {
+     "routine": "RODCOMP",
+     "line": 948,
+     "text": "desired descent rate += switch clicks x rate per click\nread the accelerometers and update velocity and altitude\ncompute the thrust needed to reach the desired rate\nallow for engine lag and spacecraft tilt\nkeep the thrust within the engine's limits\nset the throttle and update the display"
+    },
+    {
+     "routine": "PITFALL",
+     "line": 1130,
+     "text": "(interrupt: the hand controller moved during P64)\nIF not in P64: ignore it\nremember which direction was pressed\ncheck again in 0.05 seconds"
+    },
+    {
+     "routine": "REDESMON",
+     "line": 1155,
+     "text": "wait until the controller is released\ncount the click, then listen for the next one"
+    },
+    {
+     "routine": "COUNT'EM",
+     "line": 1174,
+     "text": "IF in attitude hold: ignore the click\nleft / right: move the landing site 2 degrees\nforward / back: move the landing site 1/2 degree"
+    },
+    {
+     "routine": "DESCBITS",
+     "line": 1223,
+     "text": "(interrupt: the rate-of-descent switch was clicked)\nadd or subtract one click"
+    },
+    {
+     "routine": "ROOTPSRS",
+     "line": 1272,
+     "text": "(finds a root of a polynomial with Newton's method)\nREPEAT up to 8 times:\n    correction = polynomial value / slope\n    guess = guess - correction\nUNTIL the correction is small enough\nreport failure if it never settles"
+    }
+   ],
+   "pseudocodeStatus": "draft",
+   "outsideLinks": 17,
+   "relayedCalls": 0,
+   "position": [
+    850,
+    60
+   ],
+   "portrait": [
+    340,
+    40
+   ]
+  },
+  {
+   "id": "Luminary099/THROTTLE_CONTROL_ROUTINES",
+   "label": "Throttle Control",
+   "program": "Luminary099",
+   "file": "THROTTLE_CONTROL_ROUTINES.agc",
+   "category": "engine",
+   "icon": "gauge",
+   "body": "rocky",
+   "lines": 224,
+   "githubUrl": "https://github.com/chrislgarry/Apollo-11/blob/d2474c779319edc653d745d397222b99431ca57f/Luminary099/THROTTLE_CONTROL_ROUTINES.agc",
+   "summary": "Turns the thrust that guidance wants into commands for the descent engine. The engine can throttle smoothly at lower thrust or run at full thrust, but it must avoid the range in between.",
+   "pseudocode": [
+    {
+     "routine": "THROTTLE",
+     "line": 37,
+     "text": "present thrust = measured acceleration x mass\ndesired thrust = guidance acceleration x mass\nIF the throttle moved in the last 3 seconds:\n    correct the present thrust for the change still in progress"
+    },
+    {
+     "routine": "WHERETO",
+     "line": 67,
+     "text": "IF the engine was at full throttle:\n    IF desired thrust is above the low limit: stay at full throttle\n    ELSE: return to the smooth throttle range\nELSE:\n    IF desired thrust is above the high limit: go to full throttle\n    ELSE: throttle normally"
+    },
+    {
+     "routine": "DOPIF",
+     "line": 114,
+     "text": "save a restart point\nthrottle change = desired thrust - present thrust"
+    },
+    {
+     "routine": "DOIT",
+     "line": 124,
+     "text": "send the throttle change to the engine\nremember when it was sent"
+    },
+    {
+     "routine": "FWCOMP",
+     "line": 159,
+     "text": "work out how much of this change the next measurement will miss\n(allows for guidance period, throttle speed and engine lag)\nsave it for the next pass"
+    },
+    {
+     "routine": "FLATOUT",
+     "line": 191,
+     "text": "command full throttle\nforget the previous throttle setting\ncontinue at DOIT"
+    },
+    {
+     "routine": "MASSMULT",
+     "line": 202,
+     "text": "force = acceleration x mass, in throttle pulse units\nIF the result is too large: return the largest value possible"
+    }
+   ],
+   "pseudocodeStatus": "draft",
+   "outsideLinks": 4,
+   "relayedCalls": 0,
+   "position": [
+    1290,
+    150
+   ],
+   "portrait": [
+    530,
+    190
+   ]
+  },
+  {
+   "id": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE",
+   "label": "Burn, Baby, Burn (Master Ignition)",
+   "program": "Luminary099",
+   "file": "BURN_BABY_BURN--MASTER_IGNITION_ROUTINE.agc",
+   "category": "engine",
+   "icon": "fire",
+   "body": "star",
+   "lines": 1059,
+   "githubUrl": "https://github.com/chrislgarry/Apollo-11/blob/d2474c779319edc653d745d397222b99431ca57f/Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE.agc",
+   "summary": "The shared countdown and ignition sequence for the LM's engines. Programs P12, P40, P42, P61, P63 and others each supply a small table of settings and jumps, and this routine runs the countdown from it.",
+   "pseudocode": [
+    {
+     "routine": "P63TABLE",
+     "line": 127,
+     "text": "(settings and jumps used by the landing; other programs have their own table)\ndisplay to show, small-thruster burn time, routine to run after each\naccelerometer reading, and where to go at each step of the countdown"
+    },
+    {
+     "routine": "BURNBABY",
+     "line": 159,
+     "text": "save a restart point\nclear leftover velocity data\ncheck that the computer has automatic control\nsave the planned ignition time\nmake sure the engine is off\njump to this program's own start-up step"
+    },
+    {
+     "routine": "P41SPOT",
+     "line": 188,
+     "text": "predict the LM's state 29.9 seconds before ignition\nIF there isn't enough time left: move the ignition time later\nschedule TIG-35\nIF this is P63: start showing the countdown"
+    },
+    {
+     "routine": "TIG-35",
+     "line": 250,
+     "text": "(35 seconds before ignition)\nschedule TIG-30 in 5 seconds\nblank the display for 5 seconds"
+    },
+    {
+     "routine": "TIG-30",
+     "line": 292,
+     "text": "(30 seconds before ignition)\nschedule TIG-5\nrestart the countdown display\nIF this burn needs it: schedule the small thrusters to settle the fuel\nstart regular acceleration measurements"
+    },
+    {
+     "routine": "ULLGTASK",
+     "line": 347,
+     "text": "turn on the small thrusters to settle the fuel"
+    },
+    {
+     "routine": "TIG-5",
+     "line": 354,
+     "text": "(5 seconds before ignition)\nschedule TIG-0\nclear the \"time reached\" and \"astronaut agreed\" flags\nask the astronaut to enable the engine (verb 99)"
+    },
+    {
+     "routine": "TIG-0",
+     "line": 390,
+     "text": "set the \"time reached\" flag\nIF this is P63: schedule full throttle for later (P63ZOOM)\nIF the astronaut has agreed: ignite\nELSE: wait for the astronaut"
+    },
+    {
+     "routine": "IGNITION",
+     "line": 414,
+     "text": "turn the engine on\nrecord the time for telemetry\nallow guidance displays\njump to this program's own ignition step"
+    },
+    {
+     "routine": "P63IGN",
+     "line": 442,
+     "text": "connect the landing displays\nstop the countdown clock\nallow aborts (P70 and P71)\nstart guidance at the braking phase"
+    },
+    {
+     "routine": "P42IGN",
+     "line": 512,
+     "text": "set the autopilot for powered flight\nstart watching for loss of thrust\nhalf a second later: turn off the small thrusters"
+    },
+    {
+     "routine": "P63ZOOM",
+     "line": 564,
+     "text": "connect the landing guidance to the measurement cycle\ngo to full throttle"
+    },
+    {
+     "routine": "COMFAIL",
+     "line": 595,
+     "text": "(the engine did not seem to be producing thrust)\nstop watching the thrust and show verb 97\nthe astronaut chooses:\n    terminate, continue, or try the ignition again"
+    },
+    {
+     "routine": "IGNITE",
+     "line": 860,
+     "text": "(the astronaut pressed PROCEED)\nIF ignition time has been reached: ignite now\nELSE: go back to the countdown and wait"
+    },
+    {
+     "routine": "CLOKTASK",
+     "line": 705,
+     "text": "REPEAT every second until told to stop:\n    schedule CLOKJOB to update the countdown display"
+    },
+    {
+     "routine": "P40AUTO",
+     "line": 904,
+     "text": "IF the computer lacks automatic control of attitude or throttle:\n    ask the astronaut to fix the switches, then check again"
+    },
+    {
+     "routine": "KILLTASK",
+     "line": 996,
+     "text": "find a scheduled task in the waiting list\nreplace it with one that does nothing\nIF it isn't there: do nothing"
+    }
+   ],
+   "pseudocodeStatus": "draft",
+   "outsideLinks": 21,
+   "relayedCalls": 0,
+   "position": [
+    90,
+    210
+   ],
+   "portrait": [
+    60,
+    210
+   ]
+  },
+  {
+   "id": "Luminary099/WAITLIST",
+   "label": "Waitlist (Task Timer)",
+   "program": "Luminary099",
+   "file": "WAITLIST.agc",
+   "category": "system",
+   "icon": "clock",
+   "body": "giant",
+   "lines": 564,
+   "githubUrl": "https://github.com/chrislgarry/Apollo-11/blob/d2474c779319edc653d745d397222b99431ca57f/Luminary099/WAITLIST.agc",
+   "summary": "Runs short tasks at a chosen time in the future. It keeps up to nine tasks in time order and uses a hardware timer to start each one.",
+   "pseudocode": [
+    {
+     "routine": "WAITLIST",
+     "line": 129,
+     "text": "(run a task after a delay given in hundredths of a second)\nsave the delay, the task's address and the return address\ncontinue at WAIT2"
+    },
+    {
+     "routine": "TWIDDLE",
+     "line": 120,
+     "text": "same as WAITLIST, but shorter to call\n(only for tasks in the caller's own memory bank)"
+    },
+    {
+     "routine": "FIXDELAY",
+     "line": 151,
+     "text": "pause the current task for a fixed time, then continue it"
+    },
+    {
+     "routine": "VARDELAY",
+     "line": 157,
+     "text": "pause the current task for a given time, then continue it"
+    },
+    {
+     "routine": "WAIT2",
+     "line": 203,
+     "text": "IF the delay is zero or negative: raise alarm 1204 and abort\nwork out when the task is due compared with the others\nIF it is due first: reset the hardware timer for it\nELSE: find its place in the list\ninsert it, moving later tasks down\nIF a task falls off the end: raise alarm 1203 and restart"
+    },
+    {
+     "routine": "T3RUPT",
+     "line": 380,
+     "text": "(interrupt: the hardware timer ran out)\nsave the interrupted program's memory bank\ncontinue at T3RUPT2"
+    },
+    {
+     "routine": "T3RUPT2",
+     "line": 386,
+     "text": "move every task up one place in the list\nset the timer for the next task\nrun the task that is due"
+    },
+    {
+     "routine": "TASKOVER",
+     "line": 424,
+     "text": "(every task ends here)\nIF another task is already due: run it\nELSE: return to the interrupted program"
+    },
+    {
+     "routine": "SVCT3",
+     "line": 176,
+     "text": "(filler task that runs when the list is otherwise empty)\nIF the platform is drifting freely and nobody else is using it:\n    start a job to correct for gyro drift"
+    },
+    {
+     "routine": "LONGCALL",
+     "line": 481,
+     "text": "(for delays too long for WAITLIST)\nsave the delay, the task's address and the return address"
+    },
+    {
+     "routine": "LONGCYCL",
+     "line": 516,
+     "text": "IF a lot of time remains:\n    wait about 82 seconds, then check again\nELSE:\n    use WAITLIST for the time that is left"
+    }
+   ],
+   "pseudocodeStatus": "draft",
+   "outsideLinks": 37,
+   "relayedCalls": 0,
+   "position": [
+    970,
+    430
+   ],
+   "portrait": [
+    476,
+    460
+   ]
+  },
+  {
+   "id": "Luminary099/EXECUTIVE",
+   "label": "Executive (Job Scheduler)",
+   "program": "Luminary099",
+   "file": "EXECUTIVE.agc",
+   "category": "system",
+   "icon": "checklist",
+   "body": "earth",
+   "lines": 503,
+   "githubUrl": "https://github.com/chrislgarry/Apollo-11/blob/d2474c779319edc653d745d397222b99431ca57f/Luminary099/EXECUTIVE.agc",
+   "summary": "Decides which job runs, based on priority. It shares a small number of memory slots between jobs. When they run out it raises alarm 1201 or 1202, the alarms made famous during the Apollo 11 landing.",
+   "pseudocode": [
+    {
+     "routine": "NOVAC",
+     "line": 37,
+     "text": "(start a small job that needs no work area)\nsave the requested priority and start address\nfind a free job slot"
+    },
+    {
+     "routine": "FINDVAC",
+     "line": 52,
+     "text": "(start a larger job that needs a work area)\nsave the requested priority and start address\ncontinue at FINDVAC2"
+    },
+    {
+     "routine": "FINDVAC2",
+     "line": 133,
+     "text": "look for a free work area among the 5 available\nIF none is free: raise alarm 1201 and restart\nreserve it, then find a free job slot"
+    },
+    {
+     "routine": "NOVAC2",
+     "line": 155,
+     "text": "look for a free job slot (\"core set\")\nIF none is free: raise alarm 1202 and restart"
+    },
+    {
+     "routine": "CORFOUND",
+     "line": 167,
+     "text": "store the new job's priority and start address in the slot\nIF it has a higher priority than the best job so far:\n    mark it as the next job to run"
+    },
+    {
+     "routine": "CHANJOB",
+     "line": 214,
+     "text": "swap the running job's saved state with the next job's\nrestore its memory bank settings\ncontinue the new job where it left off"
+    },
+    {
+     "routine": "JOBSLEEP",
+     "line": 90,
+     "text": "(the current job waits for an event)\nremember where to continue\ncontinue at JOBSLP1"
+    },
+    {
+     "routine": "JOBSLP1",
+     "line": 281,
+     "text": "mark the job as asleep by making its priority negative\nfind another job to run"
+    },
+    {
+     "routine": "JOBWAKE2",
+     "line": 310,
+     "text": "look for a sleeping job with the given address\nIF found: make its priority positive again\nELSE: do nothing"
+    },
+    {
+     "routine": "PRIOCH2",
+     "line": 358,
+     "text": "change the current job's priority\nIF another job now has a higher priority: switch to it"
+    },
+    {
+     "routine": "ENDJOB1",
+     "line": 371,
+     "text": "free the job's slot and work area\nfind the next job to run"
+    },
+    {
+     "routine": "EJSCAN",
+     "line": 388,
+     "text": "check the priority of every waiting job\nIF there is one: switch to the highest\nELSE: go idle"
+    },
+    {
+     "routine": "DUMMYJOB",
+     "line": 464,
+     "text": "(nothing to do)\nturn off the computer activity light\nWHILE no job is waiting: run the computer's self-check\nturn the light back on and start the new job"
+    }
+   ],
+   "pseudocodeStatus": "draft",
+   "outsideLinks": 39,
+   "relayedCalls": 0,
+   "position": [
+    600,
+    450
+   ],
+   "portrait": [
+    232,
+    460
+   ]
+  },
+  {
+   "id": "Luminary099/ALARM_AND_ABORT",
+   "label": "Alarm and Abort",
+   "program": "Luminary099",
+   "file": "ALARM_AND_ABORT.agc",
+   "category": "system",
+   "icon": "warning",
+   "body": "pulsar",
+   "lines": 251,
+   "githubUrl": "https://github.com/chrislgarry/Apollo-11/blob/d2474c779319edc653d745d397222b99431ca57f/Luminary099/ALARM_AND_ABORT.agc",
+   "summary": "Records problems and decides how serious they are. Some only turn on a warning light, some restart the software and carry on, and some stop the current program.",
+   "pseudocode": [
+    {
+     "routine": "ALARM",
+     "line": 50,
+     "text": "(warn, but keep going)\nsave the alarm code and who raised it\nreturn to the caller"
+    },
+    {
+     "routine": "CHKFAIL1",
+     "line": 66,
+     "text": "IF no alarm is stored yet:\n    store this one and turn on the PROGRAM ALARM light\nELSE: use the second slot, or else the third\nIF all three are full:\n    replace the third and mark that alarms were lost"
+    },
+    {
+     "routine": "PRIOLARM",
+     "line": 117,
+     "text": "save the alarm\nshow it to the astronaut straight away and wait for a response"
+    },
+    {
+     "routine": "BAILOUT",
+     "line": 133,
+     "text": "(serious: restart and recover)\nsave the alarm code\nrestart the software\n(protected work continues from its last restart point)"
+    },
+    {
+     "routine": "WHIMPER",
+     "line": 144,
+     "text": "jump to the software restart routine"
+    },
+    {
+     "routine": "POODOO",
+     "line": 150,
+     "text": "(very serious: stop the current program)\nsave the alarm code\ncontinue at GOPOODOO"
+    },
+    {
+     "routine": "GOPOODOO",
+     "line": 162,
+     "text": "clear the flags for orbit calculations\nIF acceleration measurements are running:\n    put them into a safe idle state\nELSE:\n    cancel the restart points of all active work\nrestart the software and return to idle (P00)"
+    },
+    {
+     "routine": "CCSHOLE",
+     "line": 178,
+     "text": "(the program reached a branch that should be impossible)\nraise alarm 1103 and stop the current program"
+    },
+    {
+     "routine": "CURTAINS",
+     "line": 182,
+     "text": "raise alarm 217 and return to the caller"
+    },
+    {
+     "routine": "VARALARM",
+     "line": 222,
+     "text": "same as ALARM, but the code is supplied by the caller"
+    }
+   ],
+   "pseudocodeStatus": "draft",
+   "outsideLinks": 34,
+   "relayedCalls": 0,
+   "position": [
+    260,
+    640
+   ],
+   "portrait": [
+    190,
+    660
+   ]
+  },
+  {
+   "id": "Luminary099/INTER-BANK_COMMUNICATION",
+   "label": "Inter-Bank Communication",
+   "program": "Luminary099",
+   "file": "INTER-BANK_COMMUNICATION.agc",
+   "category": "system",
+   "icon": "exchange",
+   "body": "wormhole",
+   "lines": 177,
+   "githubUrl": "https://github.com/chrislgarry/Apollo-11/blob/d2474c779319edc653d745d397222b99431ca57f/Luminary099/INTER-BANK_COMMUNICATION.agc",
+   "summary": "Helpers that let code in one memory bank reach code in another. An instruction can only address a small part of memory, so distant calls pass through here.",
+   "pseudocode": [
+    {
+     "routine": "BANKCALL",
+     "line": 36,
+     "text": "(call a routine in another bank; its address follows the call)\nread the address from the caller's next line\nswitch to that bank and run the routine\nswitch back and return just after the address"
+    },
+    {
+     "routine": "SWCALL",
+     "line": 43,
+     "text": "same as BANKCALL, but the address is already in the accumulator"
+    },
+    {
+     "routine": "SWRETURN",
+     "line": 51,
+     "text": "restore the caller's bank\nreturn with the routine's results untouched"
+    },
+    {
+     "routine": "POSTJUMP",
+     "line": 59,
+     "text": "(one-way jump to another bank)\nread the address from the caller's next line\nswitch to that bank and go there"
+    },
+    {
+     "routine": "BANKJUMP",
+     "line": 65,
+     "text": "same as POSTJUMP, but the address is already in the accumulator"
+    },
+    {
+     "routine": "MAKECADR",
+     "line": 74,
+     "text": "return the full address of whoever used BANKCALL"
+    },
+    {
+     "routine": "SUPDACAL",
+     "line": 79,
+     "text": "read one word of data from any bank, then switch back"
+    },
+    {
+     "routine": "IBNKCALL",
+     "line": 102,
+     "text": "same as BANKCALL, but safe to use inside an interrupt"
+    },
+    {
+     "routine": "USPRCADR",
+     "line": 126,
+     "text": "run interpretive math code in another bank, then return"
+    },
+    {
+     "routine": "SUPERSW",
+     "line": 172,
+     "text": "switch between groups of the highest memory banks"
+    }
+   ],
+   "pseudocodeStatus": "draft",
+   "outsideLinks": 23,
+   "relayedCalls": 362,
+   "position": [
+    -20,
+    500
+   ],
+   "portrait": [
+    0,
+    530
+   ]
+  },
+  {
+   "id": "Luminary099/ERASABLE_ASSIGNMENTS",
+   "label": "Erasable Memory Map",
+   "program": "Luminary099",
+   "file": "ERASABLE_ASSIGNMENTS.agc",
+   "category": "memory",
+   "icon": "chip",
+   "body": "blackhole",
+   "lines": 2635,
+   "githubUrl": "https://github.com/chrislgarry/Apollo-11/blob/d2474c779319edc653d745d397222b99431ca57f/Luminary099/ERASABLE_ASSIGNMENTS.agc",
+   "summary": "The map of the computer's 2,048 words of writable memory. It contains no program steps, only names for locations. Space was so short that many names share the same location at different times.",
+   "pseudocode": [
+    {
+     "routine": "A",
+     "line": 89,
+     "text": "(hardware registers: fixed addresses built into the computer)\naccumulator, return address, bank selectors, clocks,\nplatform angles and accelerometer counters"
+    },
+    {
+     "routine": "ITEMP1",
+     "line": 194,
+     "text": "(scratch space for interrupts, the Executive and the Waitlist)"
+    },
+    {
+     "routine": "NEWJOB",
+     "line": 218,
+     "text": "which job should run next\n(its address, octal 67, was fixed by the hardware wiring)"
+    },
+    {
+     "routine": "STATE",
+     "line": 229,
+     "text": "16 words of on/off flags shared by the whole program"
+    },
+    {
+     "routine": "MPAC",
+     "line": 376,
+     "text": "the running job's math accumulator, followed by its other saved state"
+    },
+    {
+     "routine": "FAILREG",
+     "line": 430,
+     "text": "the three stored alarm codes"
+    },
+    {
+     "routine": "VAC1USE",
+     "line": 434,
+     "text": "five work areas of about 43 words each\n(running out of these causes alarm 1201)"
+    },
+    {
+     "routine": "RN",
+     "line": 648,
+     "text": "the LM's current position, followed by its velocity and their time"
+    },
+    {
+     "routine": "WCHPHASE",
+     "line": 791,
+     "text": "current landing phase:\n-1 ignition planning, 0 braking, 1 approach, 2 vertical"
+    },
+    {
+     "routine": "LST1",
+     "line": 829,
+     "text": "time gaps between the waiting tasks"
+    },
+    {
+     "routine": "LST2",
+     "line": 830,
+     "text": "addresses of the nine waiting tasks"
+    },
+    {
+     "routine": "PHSNAME1",
+     "line": 843,
+     "text": "restart points: where each piece of work continues after a restart"
+    },
+    {
+     "routine": "RLS",
+     "line": 1029,
+     "text": "position of the landing site on the Moon"
+    },
+    {
+     "routine": "RBRFG",
+     "line": 1344,
+     "text": "target position for the braking phase, followed by its other targets\n(loaded before launch)"
+    },
+    {
+     "routine": "TIG",
+     "line": 2130,
+     "text": "time of ignition"
+    },
+    {
+     "routine": "WHICH",
+     "line": 2141,
+     "text": "which program's table the ignition routine should use"
+    },
+    {
+     "routine": "TTF/8",
+     "line": 2521,
+     "text": "time left until the current phase's target, divided by 8"
+    },
+    {
+     "routine": "RODCOUNT",
+     "line": 2593,
+     "text": "clicks of the rate-of-descent switch not yet used"
+    }
+   ],
+   "pseudocodeStatus": "draft",
+   "outsideLinks": 74,
+   "relayedCalls": 0,
+   "position": [
+    780,
+    690
+   ],
+   "portrait": [
+    430,
+    760
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "Luminary099/ALARM_AND_ABORT>ERASABLE_ASSIGNMENTS:memory",
+   "source": "Luminary099/ALARM_AND_ABORT",
+   "target": "Luminary099/ERASABLE_ASSIGNMENTS",
+   "type": "memory",
+   "weight": 27,
+   "sites": [
+    {
+     "line": 53,
+     "via": "TS",
+     "symbol": "ALMCADR"
+    },
+    {
+     "line": 61,
+     "via": "TS",
+     "symbol": "ALMCADR +1"
+    },
+    {
+     "line": 64,
+     "via": "TS",
+     "symbol": "ITEMP1"
+    },
+    {
+     "line": 66,
+     "via": "CCS",
+     "symbol": "FAILREG"
+    },
+    {
+     "line": 68,
+     "via": "LXCH",
+     "symbol": "FAILREG"
+    },
+    {
+     "line": 71,
+     "via": "CCS",
+     "symbol": "FAILREG +1"
+    },
+    {
+     "line": 73,
+     "via": "LXCH",
+     "symbol": "FAILREG +1"
+    },
+    {
+     "line": 76,
+     "via": "CA",
+     "symbol": "FAILREG +2"
+    },
+    {
+     "line": 80,
+     "via": "LXCH",
+     "symbol": "FAILREG +2"
+    },
+    {
+     "line": 85,
+     "via": "CS",
+     "symbol": "DSPTAB +11D"
+    },
+    {
+     "line": 87,
+     "via": "ADS",
+     "symbol": "DSPTAB +11D"
+    },
+    {
+     "line": 90,
+     "via": "XCH",
+     "symbol": "ITEMP1"
+    },
+    {
+     "line": 97,
+     "via": "TS",
+     "symbol": "FAILREG +2"
+    },
+    {
+     "line": 120,
+     "via": "CA",
+     "symbol": "BUF2"
+    },
+    {
+     "line": 121,
+     "via": "TS",
+     "symbol": "ALMCADR"
+    },
+    {
+     "line": 122,
+     "via": "CA",
+     "symbol": "BUF2 +1"
+    },
+    {
+     "line": 136,
+     "via": "TS",
+     "symbol": "ALMCADR"
+    },
+    {
+     "line": 146,
+     "via": "TS",
+     "symbol": "BRUPT"
+    },
+    {
+     "line": 152,
+     "via": "TS",
+     "symbol": "ALMCADR"
+    },
+    {
+     "line": 161,
+     "via": "DXCH",
+     "symbol": "-PHASE4"
+    },
+    {
+     "line": 187,
+     "via": "indirect TC",
+     "symbol": "ALMCADR"
+    },
+    {
+     "line": 190,
+     "via": "DXCH",
+     "symbol": "ALMCADR"
+    },
+    {
+     "line": 192,
+     "via": "TS",
+     "symbol": "ITEMP1"
+    },
+    {
+     "line": 198,
+     "via": "DXCH",
+     "symbol": "ALMCADR"
+    },
+    {
+     "line": 203,
+     "via": "DXCH",
+     "symbol": "ALMCADR"
+    },
+    {
+     "line": 227,
+     "via": "TS",
+     "symbol": "ALMCADR"
+    },
+    {
+     "line": 232,
+     "via": "indirect TC",
+     "symbol": "ALMCADR"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/ALARM_AND_ABORT>INTER-BANK_COMMUNICATION:call",
+   "source": "Luminary099/ALARM_AND_ABORT",
+   "target": "Luminary099/INTER-BANK_COMMUNICATION",
+   "type": "call",
+   "weight": 1,
+   "sites": [
+    {
+     "line": 175,
+     "via": "TC",
+     "symbol": "SUPERSW"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE>ALARM_AND_ABORT:call",
+   "source": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE",
+   "target": "Luminary099/ALARM_AND_ABORT",
+   "type": "call",
+   "weight": 1,
+   "sites": [
+    {
+     "line": 882,
+     "via": "TC",
+     "symbol": "ALARM"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE>ERASABLE_ASSIGNMENTS:memory",
+   "source": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE",
+   "target": "Luminary099/ERASABLE_ASSIGNMENTS",
+   "type": "memory",
+   "weight": 116,
+   "sites": [
+    {
+     "line": 163,
+     "via": "TS",
+     "symbol": "DVTOTAL"
+    },
+    {
+     "line": 164,
+     "via": "TS",
+     "symbol": "DVTOTAL +1"
+    },
+    {
+     "line": 170,
+     "via": "DCA",
+     "symbol": "TIG"
+    },
+    {
+     "line": 171,
+     "via": "DXCH",
+     "symbol": "GOBLTIME"
+    },
+    {
+     "line": 178,
+     "via": "INDEX",
+     "symbol": "WHICH"
+    },
+    {
+     "line": 190,
+     "via": "interpretive operand",
+     "symbol": "TIG"
+    },
+    {
+     "line": 200,
+     "via": "interpretive operand",
+     "symbol": "REFSMMAT"
+    },
+    {
+     "line": 202,
+     "via": "STOVL",
+     "symbol": "V(CSM)"
+    },
+    {
+     "line": 205,
+     "via": "interpretive operand",
+     "symbol": "REFSMMAT"
+    },
+    {
+     "line": 206,
+     "via": "STCALL",
+     "symbol": "R(CSM)"
+    },
+    {
+     "line": 208,
+     "via": "STODL",
+     "symbol": "G(CSM)"
+    },
+    {
+     "line": 216,
+     "via": "DCA",
+     "symbol": "PIPTIME1"
+    },
+    {
+     "line": 217,
+     "via": "DXCH",
+     "symbol": "TIG"
+    },
+    {
+     "line": 220,
+     "via": "DAS",
+     "symbol": "TIG"
+    },
+    {
+     "line": 222,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 223,
+     "via": "DXCH",
+     "symbol": "SAVET-30"
+    },
+    {
+     "line": 226,
+     "via": "DAS",
+     "symbol": "SAVET-30"
+    },
+    {
+     "line": 228,
+     "via": "DCA",
+     "symbol": "SAVET-30"
+    },
+    {
+     "line": 240,
+     "via": "TS",
+     "symbol": "DISPDEX"
+    },
+    {
+     "line": 243,
+     "via": "interpretive operand",
+     "symbol": "VN1"
+    },
+    {
+     "line": 244,
+     "via": "STORE",
+     "symbol": "ABVEL"
+    },
+    {
+     "line": 258,
+     "via": "TS",
+     "symbol": "DISPDEX"
+    },
+    {
+     "line": 260,
+     "via": "INDEX",
+     "symbol": "WHICH"
+    },
+    {
+     "line": 297,
+     "via": "TS",
+     "symbol": "DISPDEX"
+    },
+    {
+     "line": 299,
+     "via": "INDEX",
+     "symbol": "WHICH"
+    },
+    {
+     "line": 303,
+     "via": "TS",
+     "symbol": "SAVET-30"
+    },
+    {
+     "line": 310,
+     "via": "DXCH",
+     "symbol": "-PHASE1"
+    },
+    {
+     "line": 311,
+     "via": "CS",
+     "symbol": "TIME1"
+    },
+    {
+     "line": 312,
+     "via": "TS",
+     "symbol": "TBASE1"
+    },
+    {
+     "line": 314,
+     "via": "INDEX",
+     "symbol": "WHICH"
+    },
+    {
+     "line": 322,
+     "via": "INDEX",
+     "symbol": "WHICH"
+    },
+    {
+     "line": 324,
+     "via": "DXCH",
+     "symbol": "AVEGEXIT"
+    },
+    {
+     "line": 329,
+     "via": "DXCH",
+     "symbol": "-PHASE4"
+    },
+    {
+     "line": 331,
+     "via": "CS",
+     "symbol": "TIME1"
+    },
+    {
+     "line": 332,
+     "via": "TS",
+     "symbol": "TBASE4"
+    },
+    {
+     "line": 337,
+     "via": "DXCH",
+     "symbol": "-PHASE2"
+    },
+    {
+     "line": 339,
+     "via": "CCS",
+     "symbol": "PHASE5"
+    },
+    {
+     "line": 356,
+     "via": "DXCH",
+     "symbol": "-PHASE3"
+    },
+    {
+     "line": 367,
+     "via": "INDEX",
+     "symbol": "WHICH"
+    },
+    {
+     "line": 370,
+     "via": "CCS",
+     "symbol": "PHASE3"
+    },
+    {
+     "line": 381,
+     "via": "TS",
+     "symbol": "DISPDEX"
+    },
+    {
+     "line": 397,
+     "via": "CA",
+     "symbol": "ZOOMTIME"
+    },
+    {
+     "line": 411,
+     "via": "INDEX",
+     "symbol": "WHICH"
+    },
+    {
+     "line": 424,
+     "via": "DCA",
+     "symbol": "TIME2"
+    },
+    {
+     "line": 425,
+     "via": "DXCH",
+     "symbol": "TEVENT"
+    },
+    {
+     "line": 428,
+     "via": "DCA",
+     "symbol": "TGO"
+    },
+    {
+     "line": 429,
+     "via": "DXCH",
+     "symbol": "TIG"
+    },
+    {
+     "line": 431,
+     "via": "DCA",
+     "symbol": "TIME2"
+    },
+    {
+     "line": 432,
+     "via": "DAS",
+     "symbol": "TIG"
+    },
+    {
+     "line": 439,
+     "via": "INDEX",
+     "symbol": "WHICH"
+    },
+    {
+     "line": 444,
+     "via": "DXCH",
+     "symbol": "AVGEXIT"
+    },
+    {
+     "line": 447,
+     "via": "TS",
+     "symbol": "DISPDEX"
+    },
+    {
+     "line": 462,
+     "via": "DCA",
+     "symbol": "TIME2"
+    },
+    {
+     "line": 463,
+     "via": "DXCH",
+     "symbol": "TIG"
+    },
+    {
+     "line": 466,
+     "via": "TS",
+     "symbol": "WCHPHASE"
+    },
+    {
+     "line": 467,
+     "via": "TS",
+     "symbol": "WCHPHOLD"
+    },
+    {
+     "line": 469,
+     "via": "TS",
+     "symbol": "FLPASS0"
+    },
+    {
+     "line": 476,
+     "via": "CA",
+     "symbol": "ZOOMTIME"
+    },
+    {
+     "line": 492,
+     "via": "CA",
+     "symbol": "IGNAOSQ"
+    },
+    {
+     "line": 493,
+     "via": "TS",
+     "symbol": "AOSQ"
+    },
+    {
+     "line": 494,
+     "via": "CA",
+     "symbol": "IGNAOSR"
+    },
+    {
+     "line": 495,
+     "via": "TS",
+     "symbol": "AOSR"
+    },
+    {
+     "line": 502,
+     "via": "TS",
+     "symbol": "DISPDEX"
+    },
+    {
+     "line": 506,
+     "via": "DXCH",
+     "symbol": "AVGEXIT"
+    },
+    {
+     "line": 538,
+     "via": "DXCH",
+     "symbol": "-PHASE4"
+    },
+    {
+     "line": 566,
+     "via": "DXCH",
+     "symbol": "AVEGEXIT"
+    },
+    {
+     "line": 573,
+     "via": "TS",
+     "symbol": "THRUST"
+    },
+    {
+     "line": 600,
+     "via": "TS",
+     "symbol": "DVCNTR"
+    },
+    {
+     "line": 601,
+     "via": "CCS",
+     "symbol": "PHASE6"
+    },
+    {
+     "line": 606,
+     "via": "TS",
+     "symbol": "DISPDEX"
+    },
+    {
+     "line": 611,
+     "via": "INDEX",
+     "symbol": "WHICH"
+    },
+    {
+     "line": 618,
+     "via": "TS",
+     "symbol": "DISPDEX"
+    },
+    {
+     "line": 675,
+     "via": "TS",
+     "symbol": "DISPDEX"
+    },
+    {
+     "line": 677,
+     "via": "TS",
+     "symbol": "TBASE4"
+    },
+    {
+     "line": 679,
+     "via": "DCA",
+     "symbol": "TIG"
+    },
+    {
+     "line": 680,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 682,
+     "via": "DCS",
+     "symbol": "TIME2"
+    },
+    {
+     "line": 684,
+     "via": "DAS",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 688,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 702,
+     "via": "CA",
+     "symbol": "TBASE4"
+    },
+    {
+     "line": 705,
+     "via": "CS",
+     "symbol": "TIME1"
+    },
+    {
+     "line": 706,
+     "via": "TS",
+     "symbol": "TBASE6"
+    },
+    {
+     "line": 708,
+     "via": "CCS",
+     "symbol": "DISPDEX"
+    },
+    {
+     "line": 722,
+     "via": "DXCH",
+     "symbol": "-PHASE6"
+    },
+    {
+     "line": 726,
+     "via": "DCS",
+     "symbol": "TIG"
+    },
+    {
+     "line": 727,
+     "via": "DXCH",
+     "symbol": "TTOGO"
+    },
+    {
+     "line": 730,
+     "via": "DCA",
+     "symbol": "TIME2"
+    },
+    {
+     "line": 731,
+     "via": "DAS",
+     "symbol": "TTOGO"
+    },
+    {
+     "line": 733,
+     "via": "CCS",
+     "symbol": "DISPDEX"
+    },
+    {
+     "line": 744,
+     "via": "TS",
+     "symbol": "NVWORD1"
+    },
+    {
+     "line": 745,
+     "via": "CA",
+     "symbol": "NVWORD +2"
+    },
+    {
+     "line": 762,
+     "via": "INDEX",
+     "symbol": "WHICH"
+    },
+    {
+     "line": 773,
+     "via": "TS",
+     "symbol": "NVWORD1"
+    },
+    {
+     "line": 774,
+     "via": "INDEX",
+     "symbol": "WHICH"
+    },
+    {
+     "line": 795,
+     "via": "QXCH",
+     "symbol": "P40/RET"
+    },
+    {
+     "line": 802,
+     "via": "TS",
+     "symbol": "DISPDEX"
+    },
+    {
+     "line": 803,
+     "via": "indirect TC",
+     "symbol": "P40/RET"
+    },
+    {
+     "line": 808,
+     "via": "TS",
+     "symbol": "DISPDEX"
+    },
+    {
+     "line": 822,
+     "via": "INDEX",
+     "symbol": "WHICH"
+    },
+    {
+     "line": 872,
+     "via": "DXCH",
+     "symbol": "-PHASE4"
+    },
+    {
+     "line": 875,
+     "via": "TS",
+     "symbol": "DISPDEX"
+    },
+    {
+     "line": 893,
+     "via": "INDEX",
+     "symbol": "WHICH"
+    },
+    {
+     "line": 905,
+     "via": "TS",
+     "symbol": "TEMPR60"
+    },
+    {
+     "line": 924,
+     "via": "CA",
+     "symbol": "TEMPR60"
+    },
+    {
+     "line": 1013,
+     "via": "LXCH",
+     "symbol": "ITEMP2"
+    },
+    {
+     "line": 1017,
+     "via": "QXCH",
+     "symbol": "ITEMP1"
+    },
+    {
+     "line": 1019,
+     "via": "TS",
+     "symbol": "ITEMP3"
+    },
+    {
+     "line": 1022,
+     "via": "TS",
+     "symbol": "ITEMP4"
+    },
+    {
+     "line": 1025,
+     "via": "MASK",
+     "symbol": "ITEMP3"
+    },
+    {
+     "line": 1026,
+     "via": "TS",
+     "symbol": "ITEMP3"
+    },
+    {
+     "line": 1030,
+     "via": "CS",
+     "symbol": "LST2"
+    },
+    {
+     "line": 1031,
+     "via": "AD",
+     "symbol": "ITEMP4"
+    },
+    {
+     "line": 1042,
+     "via": "DXCH",
+     "symbol": "ITEMP1"
+    },
+    {
+     "line": 1047,
+     "via": "MASK",
+     "symbol": "LST2 +1"
+    },
+    {
+     "line": 1049,
+     "via": "SU",
+     "symbol": "ITEMP3"
+    },
+    {
+     "line": 1056,
+     "via": "TS",
+     "symbol": "LST2"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE>EXECUTIVE:call",
+   "source": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE",
+   "target": "Luminary099/EXECUTIVE",
+   "type": "call",
+   "weight": 8,
+   "sites": [
+    {
+     "line": 269,
+     "via": "TC",
+     "symbol": "NOVAC"
+    },
+    {
+     "line": 280,
+     "via": "TC",
+     "symbol": "NOVAC"
+    },
+    {
+     "line": 374,
+     "via": "TC",
+     "symbol": "FINDVAC"
+    },
+    {
+     "line": 553,
+     "via": "TC",
+     "symbol": "NOVAC"
+    },
+    {
+     "line": 712,
+     "via": "TC",
+     "symbol": "NOVAC"
+    },
+    {
+     "line": 810,
+     "via": "TC",
+     "symbol": "FINDVAC"
+    },
+    {
+     "line": 826,
+     "via": "TC",
+     "symbol": "FINDVAC"
+    },
+    {
+     "line": 841,
+     "via": "TC",
+     "symbol": "FINDVAC"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE>EXECUTIVE:jump",
+   "source": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE",
+   "target": "Luminary099/EXECUTIVE",
+   "type": "jump",
+   "weight": 13,
+   "sites": [
+    {
+     "line": 238,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    },
+    {
+     "line": 246,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    },
+    {
+     "line": 277,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    },
+    {
+     "line": 609,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    },
+    {
+     "line": 624,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    },
+    {
+     "line": 645,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    },
+    {
+     "line": 734,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    },
+    {
+     "line": 735,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    },
+    {
+     "line": 788,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    },
+    {
+     "line": 814,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    },
+    {
+     "line": 838,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    },
+    {
+     "line": 858,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    },
+    {
+     "line": 877,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE>INTER-BANK_COMMUNICATION:call",
+   "source": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE",
+   "target": "Luminary099/INTER-BANK_COMMUNICATION",
+   "type": "call",
+   "weight": 4,
+   "sites": [
+    {
+     "line": 676,
+     "via": "TC",
+     "symbol": "MAKECADR"
+    },
+    {
+     "line": 703,
+     "via": "TC",
+     "symbol": "BANKJUMP"
+    },
+    {
+     "line": 904,
+     "via": "TC",
+     "symbol": "MAKECADR"
+    },
+    {
+     "line": 925,
+     "via": "TC",
+     "symbol": "BANKJUMP"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE>INTER-BANK_COMMUNICATION:memory",
+   "source": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE",
+   "target": "Luminary099/INTER-BANK_COMMUNICATION",
+   "type": "memory",
+   "weight": 1,
+   "sites": [
+    {
+     "line": 825,
+     "via": "CAF",
+     "symbol": "PRIO12"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE>LUNAR_LANDING_GUIDANCE_EQUATIONS:bank",
+   "source": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE",
+   "target": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS",
+   "type": "bank",
+   "weight": 2,
+   "sites": [
+    {
+     "line": 584,
+     "via": "stored 2CADR",
+     "symbol": "LUNLAND"
+    },
+    {
+     "line": 949,
+     "via": "stored 2CADR",
+     "symbol": "P63DISPS -2"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE>THE_LUNAR_LANDING:schedule",
+   "source": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE",
+   "target": "Luminary099/THE_LUNAR_LANDING",
+   "type": "schedule",
+   "weight": 1,
+   "sites": [
+    {
+     "line": 812,
+     "via": "FINDVAC",
+     "symbol": "ASTNRET"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE>THROTTLE_CONTROL_ROUTINES:bank",
+   "source": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE",
+   "target": "Luminary099/THROTTLE_CONTROL_ROUTINES",
+   "type": "bank",
+   "weight": 1,
+   "sites": [
+    {
+     "line": 569,
+     "via": "IBNKCALL",
+     "symbol": "FLATOUT"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE>WAITLIST:call",
+   "source": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE",
+   "target": "Luminary099/WAITLIST",
+   "type": "call",
+   "weight": 13,
+   "sites": [
+    {
+     "line": 229,
+     "via": "TC",
+     "symbol": "LONGCALL"
+    },
+    {
+     "line": 251,
+     "via": "TC",
+     "symbol": "TWIDDLE"
+    },
+    {
+     "line": 265,
+     "via": "TC",
+     "symbol": "TWIDDLE"
+    },
+    {
+     "line": 293,
+     "via": "TC",
+     "symbol": "TWIDDLE"
+    },
+    {
+     "line": 304,
+     "via": "TC",
+     "symbol": "TWIDDLE"
+    },
+    {
+     "line": 359,
+     "via": "TC",
+     "symbol": "TWIDDLE"
+    },
+    {
+     "line": 398,
+     "via": "TC",
+     "symbol": "WAITLIST"
+    },
+    {
+     "line": 477,
+     "via": "TC",
+     "symbol": "WAITLIST"
+    },
+    {
+     "line": 530,
+     "via": "TC",
+     "symbol": "FIXDELAY"
+    },
+    {
+     "line": 643,
+     "via": "TC",
+     "symbol": "TWIDDLE"
+    },
+    {
+     "line": 695,
+     "via": "TC",
+     "symbol": "TWIDDLE"
+    },
+    {
+     "line": 716,
+     "via": "TC",
+     "symbol": "FIXDELAY"
+    },
+    {
+     "line": 866,
+     "via": "TC",
+     "symbol": "TWIDDLE"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE>WAITLIST:jump",
+   "source": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE",
+   "target": "Luminary099/WAITLIST",
+   "type": "jump",
+   "weight": 15,
+   "sites": [
+    {
+     "line": 78,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 92,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 116,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 131,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 146,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 263,
+     "via": "BZMF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 273,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 284,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 340,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 350,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 386,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 540,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 560,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 581,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 723,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/EXECUTIVE>ALARM_AND_ABORT:call",
+   "source": "Luminary099/EXECUTIVE",
+   "target": "Luminary099/ALARM_AND_ABORT",
+   "type": "call",
+   "weight": 12,
+   "sites": [
+    {
+     "line": 146,
+     "via": "TC",
+     "symbol": "BAILOUT1"
+    },
+    {
+     "line": 182,
+     "via": "TC",
+     "symbol": "CCSHOLE"
+    },
+    {
+     "line": 183,
+     "via": "TC",
+     "symbol": "CCSHOLE"
+    },
+    {
+     "line": 207,
+     "via": "TC",
+     "symbol": "BAILOUT1"
+    },
+    {
+     "line": 390,
+     "via": "TC",
+     "symbol": "CCSHOLE"
+    },
+    {
+     "line": 395,
+     "via": "TC",
+     "symbol": "CCSHOLE"
+    },
+    {
+     "line": 405,
+     "via": "TC",
+     "symbol": "CCSHOLE"
+    },
+    {
+     "line": 410,
+     "via": "TC",
+     "symbol": "CCSHOLE"
+    },
+    {
+     "line": 415,
+     "via": "TC",
+     "symbol": "CCSHOLE"
+    },
+    {
+     "line": 421,
+     "via": "TC",
+     "symbol": "CCSHOLE"
+    },
+    {
+     "line": 428,
+     "via": "TC",
+     "symbol": "CCSHOLE"
+    },
+    {
+     "line": 429,
+     "via": "TC",
+     "symbol": "CCSHOLE"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/EXECUTIVE>ERASABLE_ASSIGNMENTS:memory",
+   "source": "Luminary099/EXECUTIVE",
+   "target": "Luminary099/ERASABLE_ASSIGNMENTS",
+   "type": "memory",
+   "weight": 142,
+   "sites": [
+    {
+     "line": 39,
+     "via": "TS",
+     "symbol": "NEWPRIO"
+    },
+    {
+     "line": 44,
+     "via": "DXCH",
+     "symbol": "NEWLOC"
+    },
+    {
+     "line": 47,
+     "via": "TS",
+     "symbol": "EXECTEM1"
+    },
+    {
+     "line": 53,
+     "via": "TS",
+     "symbol": "NEWPRIO"
+    },
+    {
+     "line": 57,
+     "via": "DXCH",
+     "symbol": "NEWLOC"
+    },
+    {
+     "line": 79,
+     "via": "CS",
+     "symbol": "LOC"
+    },
+    {
+     "line": 90,
+     "via": "TS",
+     "symbol": "LOC"
+    },
+    {
+     "line": 98,
+     "via": "TS",
+     "symbol": "NEWLOC"
+    },
+    {
+     "line": 108,
+     "via": "TS",
+     "symbol": "NEWPRIO"
+    },
+    {
+     "line": 111,
+     "via": "TS",
+     "symbol": "BANKSET"
+    },
+    {
+     "line": 121,
+     "via": "CA",
+     "symbol": "EXECTEM1"
+    },
+    {
+     "line": 126,
+     "via": "ADRES",
+     "symbol": "MPAC -36D"
+    },
+    {
+     "line": 133,
+     "via": "TS",
+     "symbol": "EXECTEM1"
+    },
+    {
+     "line": 134,
+     "via": "CCS",
+     "symbol": "VAC1USE"
+    },
+    {
+     "line": 136,
+     "via": "CCS",
+     "symbol": "VAC2USE"
+    },
+    {
+     "line": 138,
+     "via": "CCS",
+     "symbol": "VAC3USE"
+    },
+    {
+     "line": 140,
+     "via": "CCS",
+     "symbol": "VAC4USE"
+    },
+    {
+     "line": 142,
+     "via": "CCS",
+     "symbol": "VAC5USE"
+    },
+    {
+     "line": 144,
+     "via": "LXCH",
+     "symbol": "EXECTEM1"
+    },
+    {
+     "line": 153,
+     "via": "ADS",
+     "symbol": "NEWPRIO"
+    },
+    {
+     "line": 156,
+     "via": "TS",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 158,
+     "via": "TS",
+     "symbol": "EXECTEM2"
+    },
+    {
+     "line": 159,
+     "via": "INDEX",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 160,
+     "via": "CCS",
+     "symbol": "PRIORITY"
+    },
+    {
+     "line": 167,
+     "via": "CA",
+     "symbol": "NEWPRIO"
+    },
+    {
+     "line": 168,
+     "via": "INDEX",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 169,
+     "via": "TS",
+     "symbol": "PRIORITY"
+    },
+    {
+     "line": 171,
+     "via": "INDEX",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 172,
+     "via": "TS",
+     "symbol": "PUSHLOC"
+    },
+    {
+     "line": 174,
+     "via": "CCS",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 176,
+     "via": "TS",
+     "symbol": "OVFIND"
+    },
+    {
+     "line": 177,
+     "via": "CA",
+     "symbol": "PUSHLOC"
+    },
+    {
+     "line": 178,
+     "via": "TS",
+     "symbol": "FIXLOC"
+    },
+    {
+     "line": 180,
+     "via": "CCS",
+     "symbol": "NEWJOB"
+    },
+    {
+     "line": 184,
+     "via": "TS",
+     "symbol": "NEWJOB"
+    },
+    {
+     "line": 185,
+     "via": "DXCH",
+     "symbol": "NEWLOC"
+    },
+    {
+     "line": 186,
+     "via": "DXCH",
+     "symbol": "LOC"
+    },
+    {
+     "line": 189,
+     "via": "DXCH",
+     "symbol": "NEWLOC"
+    },
+    {
+     "line": 190,
+     "via": "INDEX",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 191,
+     "via": "DXCH",
+     "symbol": "LOC"
+    },
+    {
+     "line": 192,
+     "via": "INDEX",
+     "symbol": "NEWJOB"
+    },
+    {
+     "line": 193,
+     "via": "CS",
+     "symbol": "PRIORITY"
+    },
+    {
+     "line": 194,
+     "via": "AD",
+     "symbol": "NEWPRIO"
+    },
+    {
+     "line": 197,
+     "via": "CA",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 198,
+     "via": "TS",
+     "symbol": "NEWJOB"
+    },
+    {
+     "line": 202,
+     "via": "ADS",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 203,
+     "via": "CCS",
+     "symbol": "EXECTEM2"
+    },
+    {
+     "line": 205,
+     "via": "LXCH",
+     "symbol": "EXECTEM1"
+    },
+    {
+     "line": 212,
+     "via": "LXCH",
+     "symbol": "LOC"
+    },
+    {
+     "line": 213,
+     "via": "CAE",
+     "symbol": "BANKSET"
+    },
+    {
+     "line": 218,
+     "via": "INDEX",
+     "symbol": "NEWJOB"
+    },
+    {
+     "line": 219,
+     "via": "DXCH",
+     "symbol": "LOC"
+    },
+    {
+     "line": 220,
+     "via": "DXCH",
+     "symbol": "LOC"
+    },
+    {
+     "line": 222,
+     "via": "CAE",
+     "symbol": "BANKSET"
+    },
+    {
+     "line": 225,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 226,
+     "via": "INDEX",
+     "symbol": "NEWJOB"
+    },
+    {
+     "line": 227,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 228,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 229,
+     "via": "DXCH",
+     "symbol": "MPAC +2"
+    },
+    {
+     "line": 230,
+     "via": "INDEX",
+     "symbol": "NEWJOB"
+    },
+    {
+     "line": 231,
+     "via": "DXCH",
+     "symbol": "MPAC +2"
+    },
+    {
+     "line": 232,
+     "via": "DXCH",
+     "symbol": "MPAC +2"
+    },
+    {
+     "line": 233,
+     "via": "DXCH",
+     "symbol": "MPAC +4"
+    },
+    {
+     "line": 234,
+     "via": "INDEX",
+     "symbol": "NEWJOB"
+    },
+    {
+     "line": 235,
+     "via": "DXCH",
+     "symbol": "MPAC +4"
+    },
+    {
+     "line": 236,
+     "via": "DXCH",
+     "symbol": "MPAC +4"
+    },
+    {
+     "line": 237,
+     "via": "DXCH",
+     "symbol": "MPAC +6"
+    },
+    {
+     "line": 238,
+     "via": "INDEX",
+     "symbol": "NEWJOB"
+    },
+    {
+     "line": 239,
+     "via": "DXCH",
+     "symbol": "MPAC +6"
+    },
+    {
+     "line": 240,
+     "via": "DXCH",
+     "symbol": "MPAC +6"
+    },
+    {
+     "line": 243,
+     "via": "XCH",
+     "symbol": "OVFIND"
+    },
+    {
+     "line": 246,
+     "via": "CS",
+     "symbol": "PUSHLOC"
+    },
+    {
+     "line": 247,
+     "via": "TS",
+     "symbol": "PUSHLOC"
+    },
+    {
+     "line": 249,
+     "via": "DXCH",
+     "symbol": "PUSHLOC"
+    },
+    {
+     "line": 250,
+     "via": "INDEX",
+     "symbol": "NEWJOB"
+    },
+    {
+     "line": 251,
+     "via": "DXCH",
+     "symbol": "PUSHLOC"
+    },
+    {
+     "line": 252,
+     "via": "DXCH",
+     "symbol": "PUSHLOC"
+    },
+    {
+     "line": 254,
+     "via": "MASK",
+     "symbol": "PRIORITY"
+    },
+    {
+     "line": 255,
+     "via": "TS",
+     "symbol": "FIXLOC"
+    },
+    {
+     "line": 257,
+     "via": "CCS",
+     "symbol": "PUSHLOC"
+    },
+    {
+     "line": 262,
+     "via": "CS",
+     "symbol": "PUSHLOC"
+    },
+    {
+     "line": 263,
+     "via": "TS",
+     "symbol": "PUSHLOC"
+    },
+    {
+     "line": 265,
+     "via": "XCH",
+     "symbol": "OVFIND"
+    },
+    {
+     "line": 266,
+     "via": "TS",
+     "symbol": "NEWJOB"
+    },
+    {
+     "line": 269,
+     "via": "DXCH",
+     "symbol": "LOC"
+    },
+    {
+     "line": 276,
+     "via": "TS",
+     "symbol": "LOC"
+    },
+    {
+     "line": 282,
+     "via": "CS",
+     "symbol": "PRIORITY"
+    },
+    {
+     "line": 283,
+     "via": "TS",
+     "symbol": "PRIORITY"
+    },
+    {
+     "line": 288,
+     "via": "TS",
+     "symbol": "BANKSET"
+    },
+    {
+     "line": 290,
+     "via": "TS",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 294,
+     "via": "CCS",
+     "symbol": "NEWJOB"
+    },
+    {
+     "line": 302,
+     "via": "DXCH",
+     "symbol": "LOC"
+    },
+    {
+     "line": 310,
+     "via": "TS",
+     "symbol": "EXECTEM1"
+    },
+    {
+     "line": 312,
+     "via": "TS",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 314,
+     "via": "TS",
+     "symbol": "EXECTEM2"
+    },
+    {
+     "line": 315,
+     "via": "INDEX",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 316,
+     "via": "CCS",
+     "symbol": "PRIORITY"
+    },
+    {
+     "line": 322,
+     "via": "ADS",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 323,
+     "via": "CCS",
+     "symbol": "EXECTEM2"
+    },
+    {
+     "line": 326,
+     "via": "TS",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 329,
+     "via": "CS",
+     "symbol": "NEWLOC"
+    },
+    {
+     "line": 330,
+     "via": "INDEX",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 331,
+     "via": "AD",
+     "symbol": "LOC"
+    },
+    {
+     "line": 336,
+     "via": "INDEX",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 337,
+     "via": "CS",
+     "symbol": "PRIORITY"
+    },
+    {
+     "line": 338,
+     "via": "TS",
+     "symbol": "NEWPRIO"
+    },
+    {
+     "line": 339,
+     "via": "INDEX",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 340,
+     "via": "TS",
+     "symbol": "PRIORITY"
+    },
+    {
+     "line": 343,
+     "via": "MASK",
+     "symbol": "NEWLOC"
+    },
+    {
+     "line": 345,
+     "via": "XCH",
+     "symbol": "NEWLOC"
+    },
+    {
+     "line": 347,
+     "via": "INDEX",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 348,
+     "via": "AD",
+     "symbol": "BANKSET"
+    },
+    {
+     "line": 349,
+     "via": "TS",
+     "symbol": "NEWLOC +1"
+    },
+    {
+     "line": 351,
+     "via": "CCS",
+     "symbol": "LOCCTR"
+    },
+    {
+     "line": 358,
+     "via": "TS",
+     "symbol": "LOC"
+    },
+    {
+     "line": 360,
+     "via": "TS",
+     "symbol": "BUF"
+    },
+    {
+     "line": 362,
+     "via": "MASK",
+     "symbol": "PRIORITY"
+    },
+    {
+     "line": 363,
+     "via": "AD",
+     "symbol": "NEWPRIO"
+    },
+    {
+     "line": 364,
+     "via": "TS",
+     "symbol": "PRIORITY"
+    },
+    {
+     "line": 373,
+     "via": "TS",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 374,
+     "via": "XCH",
+     "symbol": "PRIORITY"
+    },
+    {
+     "line": 388,
+     "via": "CCS",
+     "symbol": "PRIORITY +12D"
+    },
+    {
+     "line": 393,
+     "via": "CCS",
+     "symbol": "PRIORITY +24D"
+    },
+    {
+     "line": 398,
+     "via": "CCS",
+     "symbol": "PRIORITY +36D"
+    },
+    {
+     "line": 400,
+     "via": "CCS",
+     "symbol": "PRIORITY"
+    },
+    {
+     "line": 403,
+     "via": "CCS",
+     "symbol": "PRIORITY +48D"
+    },
+    {
+     "line": 408,
+     "via": "CCS",
+     "symbol": "PRIORITY +60D"
+    },
+    {
+     "line": 413,
+     "via": "CCS",
+     "symbol": "PRIORITY +72D"
+    },
+    {
+     "line": 418,
+     "via": "CCS",
+     "symbol": "PRIORITY +84D"
+    },
+    {
+     "line": 427,
+     "via": "CCS",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 433,
+     "via": "CCS",
+     "symbol": "BUF"
+    },
+    {
+     "line": 440,
+     "via": "TS",
+     "symbol": "NEWJOB"
+    },
+    {
+     "line": 443,
+     "via": "TS",
+     "symbol": "BUF +2"
+    },
+    {
+     "line": 444,
+     "via": "AD",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 446,
+     "via": "CS",
+     "symbol": "BUF +2"
+    },
+    {
+     "line": 452,
+     "via": "TS",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 454,
+     "via": "QXCH",
+     "symbol": "BUF"
+    },
+    {
+     "line": 455,
+     "via": "INDEX",
+     "symbol": "BUF"
+    },
+    {
+     "line": 465,
+     "via": "TS",
+     "symbol": "NEWJOB"
+    },
+    {
+     "line": 470,
+     "via": "CCS",
+     "symbol": "NEWJOB"
+    },
+    {
+     "line": 475,
+     "via": "CA",
+     "symbol": "SELFRET"
+    },
+    {
+     "line": 485,
+     "via": "DXCH",
+     "symbol": "LOC"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/INTER-BANK_COMMUNICATION>ERASABLE_ASSIGNMENTS:memory",
+   "source": "Luminary099/INTER-BANK_COMMUNICATION",
+   "target": "Luminary099/ERASABLE_ASSIGNMENTS",
+   "type": "memory",
+   "weight": 20,
+   "sites": [
+    {
+     "line": 36,
+     "via": "DXCH",
+     "symbol": "BUF2"
+    },
+    {
+     "line": 47,
+     "via": "DXCH",
+     "symbol": "BUF2"
+    },
+    {
+     "line": 51,
+     "via": "XCH",
+     "symbol": "BUF2 +1"
+    },
+    {
+     "line": 53,
+     "via": "XCH",
+     "symbol": "BUF2 +1"
+    },
+    {
+     "line": 54,
+     "via": "indirect TC",
+     "symbol": "BUF2"
+    },
+    {
+     "line": 75,
+     "via": "MASK",
+     "symbol": "BUF2"
+    },
+    {
+     "line": 76,
+     "via": "AD",
+     "symbol": "BUF2 +1"
+    },
+    {
+     "line": 79,
+     "via": "TS",
+     "symbol": "MPTEMP"
+    },
+    {
+     "line": 83,
+     "via": "XCH",
+     "symbol": "MPTEMP"
+    },
+    {
+     "line": 91,
+     "via": "XCH",
+     "symbol": "MPTEMP"
+    },
+    {
+     "line": 96,
+     "via": "CA",
+     "symbol": "MPTEMP"
+    },
+    {
+     "line": 102,
+     "via": "DXCH",
+     "symbol": "RUPTREG3"
+    },
+    {
+     "line": 111,
+     "via": "DXCH",
+     "symbol": "RUPTREG3"
+    },
+    {
+     "line": 115,
+     "via": "XCH",
+     "symbol": "RUPTREG4"
+    },
+    {
+     "line": 117,
+     "via": "XCH",
+     "symbol": "RUPTREG4"
+    },
+    {
+     "line": 118,
+     "via": "indirect TC",
+     "symbol": "RUPTREG3"
+    },
+    {
+     "line": 126,
+     "via": "TS",
+     "symbol": "LOC"
+    },
+    {
+     "line": 128,
+     "via": "TS",
+     "symbol": "EDOP"
+    },
+    {
+     "line": 130,
+     "via": "TS",
+     "symbol": "BANKSET"
+    },
+    {
+     "line": 136,
+     "via": "XCH",
+     "symbol": "LOC"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS>ALARM_AND_ABORT:call",
+   "source": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS",
+   "target": "Luminary099/ALARM_AND_ABORT",
+   "type": "call",
+   "weight": 4,
+   "sites": [
+    {
+     "line": 735,
+     "via": "TC",
+     "symbol": "ALARM"
+    },
+    {
+     "line": 808,
+     "via": "TC",
+     "symbol": "ALARM"
+    },
+    {
+     "line": 1412,
+     "via": "TC",
+     "symbol": "POODOO"
+    },
+    {
+     "line": 1414,
+     "via": "TC",
+     "symbol": "ALARM"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS>ERASABLE_ASSIGNMENTS:memory",
+   "source": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS",
+   "target": "Luminary099/ERASABLE_ASSIGNMENTS",
+   "type": "memory",
+   "weight": 361,
+   "sites": [
+    {
+     "line": 109,
+     "via": "TS",
+     "symbol": "NGUIDSUB"
+    },
+    {
+     "line": 112,
+     "via": "TS",
+     "symbol": "NGUIDSUB"
+    },
+    {
+     "line": 147,
+     "via": "DCA",
+     "symbol": "HDOTDISP"
+    },
+    {
+     "line": 148,
+     "via": "DXCH",
+     "symbol": "VDGVERT"
+    },
+    {
+     "line": 151,
+     "via": "interpretive operand",
+     "symbol": "PBIASZ"
+    },
+    {
+     "line": 153,
+     "via": "interpretive operand",
+     "symbol": "PBIASY"
+    },
+    {
+     "line": 155,
+     "via": "interpretive operand",
+     "symbol": "PBIASX"
+    },
+    {
+     "line": 159,
+     "via": "STOVL",
+     "symbol": "VBIAS"
+    },
+    {
+     "line": 160,
+     "via": "interpretive operand",
+     "symbol": "TEMX"
+    },
+    {
+     "line": 162,
+     "via": "STOVL",
+     "symbol": "OLDPIPAX"
+    },
+    {
+     "line": 164,
+     "via": "STODL",
+     "symbol": "DELVROD"
+    },
+    {
+     "line": 165,
+     "via": "interpretive operand",
+     "symbol": "RODSCALE"
+    },
+    {
+     "line": 166,
+     "via": "STODL",
+     "symbol": "RODSCAL1"
+    },
+    {
+     "line": 167,
+     "via": "interpretive operand",
+     "symbol": "PIPTIME"
+    },
+    {
+     "line": 168,
+     "via": "STORE",
+     "symbol": "LASTTPIP"
+    },
+    {
+     "line": 171,
+     "via": "TS",
+     "symbol": "FCOLD"
+    },
+    {
+     "line": 172,
+     "via": "TS",
+     "symbol": "FWEIGHT"
+    },
+    {
+     "line": 173,
+     "via": "TS",
+     "symbol": "FWEIGHT +1"
+    },
+    {
+     "line": 174,
+     "via": "TS",
+     "symbol": "WCHVERT"
+    },
+    {
+     "line": 177,
+     "via": "TS",
+     "symbol": "WCHPHOLD"
+    },
+    {
+     "line": 178,
+     "via": "TS",
+     "symbol": "WCHPHASE"
+    },
+    {
+     "line": 190,
+     "via": "TS",
+     "symbol": "RODCOUNT"
+    },
+    {
+     "line": 200,
+     "via": "CS",
+     "symbol": "MODREG"
+    },
+    {
+     "line": 205,
+     "via": "CA",
+     "symbol": "RODCOUNT"
+    },
+    {
+     "line": 225,
+     "via": "TS",
+     "symbol": "RODCOUNT"
+    },
+    {
+     "line": 229,
+     "via": "DCA",
+     "symbol": "TPIP"
+    },
+    {
+     "line": 230,
+     "via": "DXCH",
+     "symbol": "TPIPOLD"
+    },
+    {
+     "line": 235,
+     "via": "DCA",
+     "symbol": "PIPTIME1"
+    },
+    {
+     "line": 236,
+     "via": "DXCH",
+     "symbol": "TPIP"
+    },
+    {
+     "line": 239,
+     "via": "DCA",
+     "symbol": "TTF/8"
+    },
+    {
+     "line": 240,
+     "via": "DXCH",
+     "symbol": "TTF/8TMP"
+    },
+    {
+     "line": 242,
+     "via": "CCS",
+     "symbol": "FLPASS0"
+    },
+    {
+     "line": 245,
+     "via": "INDEX",
+     "symbol": "WCHPHASE"
+    },
+    {
+     "line": 255,
+     "via": "TS",
+     "symbol": "WCHVERT"
+    },
+    {
+     "line": 262,
+     "via": "CA",
+     "symbol": "DELTTFAP"
+    },
+    {
+     "line": 263,
+     "via": "ADS",
+     "symbol": "TTF/8TMP"
+    },
+    {
+     "line": 290,
+     "via": "interpretive operand",
+     "symbol": "TPIP"
+    },
+    {
+     "line": 291,
+     "via": "interpretive operand",
+     "symbol": "TPIPOLD"
+    },
+    {
+     "line": 295,
+     "via": "interpretive operand",
+     "symbol": "LAND"
+    },
+    {
+     "line": 296,
+     "via": "interpretive operand",
+     "symbol": "WM"
+    },
+    {
+     "line": 298,
+     "via": "interpretive operand",
+     "symbol": "LAND"
+    },
+    {
+     "line": 301,
+     "via": "interpretive operand",
+     "symbol": "/LAND/"
+    },
+    {
+     "line": 302,
+     "via": "STODL",
+     "symbol": "LANDTEMP"
+    },
+    {
+     "line": 305,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 306,
+     "via": "DAS",
+     "symbol": "TTF/8TMP"
+    },
+    {
+     "line": 311,
+     "via": "DCA",
+     "symbol": "TTF/8TMP"
+    },
+    {
+     "line": 312,
+     "via": "DXCH",
+     "symbol": "TTF/8"
+    },
+    {
+     "line": 315,
+     "via": "DCA",
+     "symbol": "LANDTEMP"
+    },
+    {
+     "line": 316,
+     "via": "DXCH",
+     "symbol": "LAND"
+    },
+    {
+     "line": 318,
+     "via": "DCA",
+     "symbol": "LANDTEMP +2"
+    },
+    {
+     "line": 319,
+     "via": "DXCH",
+     "symbol": "LAND +2"
+    },
+    {
+     "line": 321,
+     "via": "DCA",
+     "symbol": "LANDTEMP +4"
+    },
+    {
+     "line": 322,
+     "via": "DXCH",
+     "symbol": "LAND +4"
+    },
+    {
+     "line": 328,
+     "via": "INDEX",
+     "symbol": "WCHPHASE"
+    },
+    {
+     "line": 340,
+     "via": "CA",
+     "symbol": "TREDES"
+    },
+    {
+     "line": 345,
+     "via": "CA",
+     "symbol": "ELINCR1"
+    },
+    {
+     "line": 346,
+     "via": "TS",
+     "symbol": "ELINCR"
+    },
+    {
+     "line": 347,
+     "via": "CA",
+     "symbol": "AZINCR1"
+    },
+    {
+     "line": 348,
+     "via": "TS",
+     "symbol": "AZINCR"
+    },
+    {
+     "line": 352,
+     "via": "TS",
+     "symbol": "ELINCR1"
+    },
+    {
+     "line": 353,
+     "via": "TS",
+     "symbol": "AZINCR1"
+    },
+    {
+     "line": 354,
+     "via": "TS",
+     "symbol": "ELINCR +1"
+    },
+    {
+     "line": 355,
+     "via": "TS",
+     "symbol": "AZINCR +1"
+    },
+    {
+     "line": 357,
+     "via": "CA",
+     "symbol": "FIXLOC"
+    },
+    {
+     "line": 358,
+     "via": "TS",
+     "symbol": "PUSHLOC"
+    },
+    {
+     "line": 362,
+     "via": "interpretive operand",
+     "symbol": "LAND"
+    },
+    {
+     "line": 363,
+     "via": "interpretive operand",
+     "symbol": "R"
+    },
+    {
+     "line": 367,
+     "via": "interpretive operand",
+     "symbol": "YNBPIP"
+    },
+    {
+     "line": 369,
+     "via": "interpretive operand",
+     "symbol": "ELINCR"
+    },
+    {
+     "line": 370,
+     "via": "interpretive operand",
+     "symbol": "AZINCR"
+    },
+    {
+     "line": 372,
+     "via": "interpretive operand",
+     "symbol": "YNBPIP"
+    },
+    {
+     "line": 385,
+     "via": "interpretive operand",
+     "symbol": "LAND"
+    },
+    {
+     "line": 386,
+     "via": "interpretive operand",
+     "symbol": "R"
+    },
+    {
+     "line": 390,
+     "via": "interpretive operand",
+     "symbol": "R"
+    },
+    {
+     "line": 392,
+     "via": "interpretive operand",
+     "symbol": "/LAND/"
+    },
+    {
+     "line": 393,
+     "via": "STORE",
+     "symbol": "LANDTEMP"
+    },
+    {
+     "line": 399,
+     "via": "DCA",
+     "symbol": "LANDTEMP"
+    },
+    {
+     "line": 400,
+     "via": "DXCH",
+     "symbol": "LAND"
+    },
+    {
+     "line": 402,
+     "via": "DCA",
+     "symbol": "LANDTEMP +2"
+    },
+    {
+     "line": 403,
+     "via": "DXCH",
+     "symbol": "LAND +2"
+    },
+    {
+     "line": 405,
+     "via": "DCA",
+     "symbol": "LANDTEMP +4"
+    },
+    {
+     "line": 406,
+     "via": "DXCH",
+     "symbol": "LAND +4"
+    },
+    {
+     "line": 436,
+     "via": "interpretive operand",
+     "symbol": "REFSMMAT"
+    },
+    {
+     "line": 438,
+     "via": "interpretive operand",
+     "symbol": "UNFC/2"
+    },
+    {
+     "line": 439,
+     "via": "STORE",
+     "symbol": "V"
+    },
+    {
+     "line": 444,
+     "via": "interpretive operand",
+     "symbol": "R"
+    },
+    {
+     "line": 445,
+     "via": "interpretive operand",
+     "symbol": "WM"
+    },
+    {
+     "line": 447,
+     "via": "interpretive operand",
+     "symbol": "V"
+    },
+    {
+     "line": 448,
+     "via": "STORE",
+     "symbol": "ANGTERM"
+    },
+    {
+     "line": 450,
+     "via": "interpretive operand",
+     "symbol": "CG"
+    },
+    {
+     "line": 451,
+     "via": "STORE",
+     "symbol": "VGU"
+    },
+    {
+     "line": 455,
+     "via": "STOVL",
+     "symbol": "VHORIZ"
+    },
+    {
+     "line": 456,
+     "via": "interpretive operand",
+     "symbol": "R"
+    },
+    {
+     "line": 458,
+     "via": "interpretive operand",
+     "symbol": "LAND"
+    },
+    {
+     "line": 460,
+     "via": "interpretive operand",
+     "symbol": "CG"
+    },
+    {
+     "line": 461,
+     "via": "STORE",
+     "symbol": "RGU"
+    },
+    {
+     "line": 463,
+     "via": "STOVL",
+     "symbol": "RANGEDSP"
+    },
+    {
+     "line": 466,
+     "via": "interpretive operand",
+     "symbol": "XNBPIP"
+    },
+    {
+     "line": 469,
+     "via": "CA",
+     "symbol": "FIXLOC"
+    },
+    {
+     "line": 470,
+     "via": "TS",
+     "symbol": "PUSHLOC"
+    },
+    {
+     "line": 473,
+     "via": "CA",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 480,
+     "via": "TS",
+     "symbol": "LOOKANGL"
+    },
+    {
+     "line": 482,
+     "via": "INDEX",
+     "symbol": "WCHPHASE"
+    },
+    {
+     "line": 492,
+     "via": "STODL*",
+     "symbol": "TABLTTF +6"
+    },
+    {
+     "line": 494,
+     "via": "STODL",
+     "symbol": "TABLTTF +4"
+    },
+    {
+     "line": 495,
+     "via": "interpretive operand",
+     "symbol": "VGU"
+    },
+    {
+     "line": 499,
+     "via": "STODL*",
+     "symbol": "TABLTTF +2"
+    },
+    {
+     "line": 502,
+     "via": "interpretive operand",
+     "symbol": "RGU"
+    },
+    {
+     "line": 504,
+     "via": "STORE",
+     "symbol": "TABLTTF"
+    },
+    {
+     "line": 508,
+     "via": "TS",
+     "symbol": "TABLTTF +10"
+    },
+    {
+     "line": 511,
+     "via": "DCA",
+     "symbol": "TTF/8"
+    },
+    {
+     "line": 512,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 517,
+     "via": "INDEX",
+     "symbol": "WCHPHASE"
+    },
+    {
+     "line": 521,
+     "via": "DCA",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 522,
+     "via": "DXCH",
+     "symbol": "TTF/8"
+    },
+    {
+     "line": 546,
+     "via": "CS",
+     "symbol": "TTF/8"
+    },
+    {
+     "line": 547,
+     "via": "AD",
+     "symbol": "LEADTIME"
+    },
+    {
+     "line": 554,
+     "via": "DV",
+     "symbol": "TTF/8"
+    },
+    {
+     "line": 555,
+     "via": "TS",
+     "symbol": "BUF"
+    },
+    {
+     "line": 558,
+     "via": "TS",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 559,
+     "via": "AD",
+     "symbol": "BUF"
+    },
+    {
+     "line": 560,
+     "via": "XCH",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 561,
+     "via": "AD",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 562,
+     "via": "TS",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 563,
+     "via": "AD",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 564,
+     "via": "INDEX",
+     "symbol": "FIXLOC"
+    },
+    {
+     "line": 566,
+     "via": "AD",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 567,
+     "via": "INDEX",
+     "symbol": "FIXLOC"
+    },
+    {
+     "line": 569,
+     "via": "AD",
+     "symbol": "BUF"
+    },
+    {
+     "line": 572,
+     "via": "AD",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 573,
+     "via": "AD",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 574,
+     "via": "INDEX",
+     "symbol": "FIXLOC"
+    },
+    {
+     "line": 578,
+     "via": "TS",
+     "symbol": "MODE"
+    },
+    {
+     "line": 582,
+     "via": "interpretive operand",
+     "symbol": "VGU"
+    },
+    {
+     "line": 588,
+     "via": "interpretive operand",
+     "symbol": "RGU"
+    },
+    {
+     "line": 589,
+     "via": "interpretive operand",
+     "symbol": "TTF/8"
+    },
+    {
+     "line": 594,
+     "via": "interpretive operand",
+     "symbol": "TTF/8"
+    },
+    {
+     "line": 601,
+     "via": "interpretive operand",
+     "symbol": "CG"
+    },
+    {
+     "line": 603,
+     "via": "interpretive operand",
+     "symbol": "GDT/2"
+    },
+    {
+     "line": 606,
+     "via": "STORE",
+     "symbol": "UNFC/2"
+    },
+    {
+     "line": 608,
+     "via": "STODL",
+     "symbol": "/AFC/"
+    },
+    {
+     "line": 609,
+     "via": "interpretive operand",
+     "symbol": "UNFC/2"
+    },
+    {
+     "line": 611,
+     "via": "interpretive operand",
+     "symbol": "UNFC/2"
+    },
+    {
+     "line": 615,
+     "via": "interpretive operand",
+     "symbol": "MASS"
+    },
+    {
+     "line": 621,
+     "via": "interpretive operand",
+     "symbol": "UNFC/2"
+    },
+    {
+     "line": 625,
+     "via": "interpretive operand",
+     "symbol": "UNFC/2"
+    },
+    {
+     "line": 626,
+     "via": "STORE",
+     "symbol": "UNFC/2 +4"
+    },
+    {
+     "line": 630,
+     "via": "CA",
+     "symbol": "WCHPHASE"
+    },
+    {
+     "line": 631,
+     "via": "TS",
+     "symbol": "WCHPHOLD"
+    },
+    {
+     "line": 632,
+     "via": "INCR",
+     "symbol": "FLPASS0"
+    },
+    {
+     "line": 634,
+     "via": "INDEX",
+     "symbol": "WCHPHASE"
+    },
+    {
+     "line": 645,
+     "via": "INDEX",
+     "symbol": "WCHPHASE"
+    },
+    {
+     "line": 647,
+     "via": "DCA",
+     "symbol": "TCGFBRAK"
+    },
+    {
+     "line": 651,
+     "via": "AD",
+     "symbol": "TTF/8"
+    },
+    {
+     "line": 653,
+     "via": "AD",
+     "symbol": "TTF/8"
+    },
+    {
+     "line": 662,
+     "via": "interpretive operand",
+     "symbol": "LAND"
+    },
+    {
+     "line": 663,
+     "via": "STODL",
+     "symbol": "CG"
+    },
+    {
+     "line": 664,
+     "via": "interpretive operand",
+     "symbol": "TTF/8"
+    },
+    {
+     "line": 666,
+     "via": "interpretive operand",
+     "symbol": "GAINBRAK"
+    },
+    {
+     "line": 667,
+     "via": "interpretive operand",
+     "symbol": "ANGTERM"
+    },
+    {
+     "line": 669,
+     "via": "interpretive operand",
+     "symbol": "LAND"
+    },
+    {
+     "line": 671,
+     "via": "interpretive operand",
+     "symbol": "R"
+    },
+    {
+     "line": 675,
+     "via": "interpretive operand",
+     "symbol": "LAND"
+    },
+    {
+     "line": 677,
+     "via": "STOVL",
+     "symbol": "CG +6"
+    },
+    {
+     "line": 678,
+     "via": "interpretive operand",
+     "symbol": "CG"
+    },
+    {
+     "line": 680,
+     "via": "interpretive operand",
+     "symbol": "CG"
+    },
+    {
+     "line": 681,
+     "via": "STORE",
+     "symbol": "CG +14"
+    },
+    {
+     "line": 692,
+     "via": "INDEX",
+     "symbol": "WCHPHASE"
+    },
+    {
+     "line": 693,
+     "via": "CA",
+     "symbol": "TENDBRAK"
+    },
+    {
+     "line": 694,
+     "via": "AD",
+     "symbol": "TTF/8"
+    },
+    {
+     "line": 697,
+     "via": "INDEX",
+     "symbol": "WCHPHASE"
+    },
+    {
+     "line": 702,
+     "via": "CA",
+     "symbol": "WCHPHOLD"
+    },
+    {
+     "line": 704,
+     "via": "TS",
+     "symbol": "WCHPHASE"
+    },
+    {
+     "line": 706,
+     "via": "TS",
+     "symbol": "FLPASS0"
+    },
+    {
+     "line": 708,
+     "via": "INDEX",
+     "symbol": "WCHPHOLD"
+    },
+    {
+     "line": 723,
+     "via": "interpretive operand",
+     "symbol": "UNFC/2"
+    },
+    {
+     "line": 726,
+     "via": "interpretive operand",
+     "symbol": "ZOOMTIME"
+    },
+    {
+     "line": 728,
+     "via": "STORE",
+     "symbol": "UNFC/2"
+    },
+    {
+     "line": 731,
+     "via": "CCS",
+     "symbol": "NGUIDSUB"
+    },
+    {
+     "line": 733,
+     "via": "CCS",
+     "symbol": "NIGNLOOP"
+    },
+    {
+     "line": 743,
+     "via": "interpretive operand",
+     "symbol": "UNIT/R/"
+    },
+    {
+     "line": 744,
+     "via": "STORE",
+     "symbol": "UNWC/2"
+    },
+    {
+     "line": 750,
+     "via": "interpretive operand",
+     "symbol": "LAND"
+    },
+    {
+     "line": 751,
+     "via": "interpretive operand",
+     "symbol": "R"
+    },
+    {
+     "line": 754,
+     "via": "STORE",
+     "symbol": "UNWC/2"
+    },
+    {
+     "line": 756,
+     "via": "interpretive operand",
+     "symbol": "XNBPIP"
+    },
+    {
+     "line": 757,
+     "via": "interpretive operand",
+     "symbol": "CG"
+    },
+    {
+     "line": 760,
+     "via": "CS",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 763,
+     "via": "TS",
+     "symbol": "BUF"
+    },
+    {
+     "line": 764,
+     "via": "CS",
+     "symbol": "BUF"
+    },
+    {
+     "line": 765,
+     "via": "ADS",
+     "symbol": "BUF"
+    },
+    {
+     "line": 768,
+     "via": "AD",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 770,
+     "via": "TS",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 771,
+     "via": "CS",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 773,
+     "via": "ADS",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 781,
+     "via": "CA",
+     "symbol": "BUF"
+    },
+    {
+     "line": 784,
+     "via": "MP",
+     "symbol": "CG +14"
+    },
+    {
+     "line": 788,
+     "via": "DXCH",
+     "symbol": "UNWC/2"
+    },
+    {
+     "line": 790,
+     "via": "MP",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 792,
+     "via": "DAS",
+     "symbol": "UNWC/2"
+    },
+    {
+     "line": 804,
+     "via": "CA",
+     "symbol": "OVFIND"
+    },
+    {
+     "line": 837,
+     "via": "DXCH",
+     "symbol": "-PHASE3"
+    },
+    {
+     "line": 844,
+     "via": "INDEX",
+     "symbol": "WCHPHOLD"
+    },
+    {
+     "line": 856,
+     "via": "CA",
+     "symbol": "TREDES"
+    },
+    {
+     "line": 875,
+     "via": "TS",
+     "symbol": "ELINCR1"
+    },
+    {
+     "line": 876,
+     "via": "TS",
+     "symbol": "AZINCR1"
+    },
+    {
+     "line": 897,
+     "via": "CCS",
+     "symbol": "WCHVERT"
+    },
+    {
+     "line": 909,
+     "via": "interpretive operand",
+     "symbol": "V2FG"
+    },
+    {
+     "line": 910,
+     "via": "interpretive operand",
+     "symbol": "VGU"
+    },
+    {
+     "line": 912,
+     "via": "interpretive operand",
+     "symbol": "TAUVERT"
+    },
+    {
+     "line": 927,
+     "via": "interpretive operand",
+     "symbol": "V"
+    },
+    {
+     "line": 950,
+     "via": "XCH",
+     "symbol": "RODCOUNT"
+    },
+    {
+     "line": 952,
+     "via": "MP",
+     "symbol": "RODSCAL1"
+    },
+    {
+     "line": 953,
+     "via": "DAS",
+     "symbol": "VDGVERT"
+    },
+    {
+     "line": 956,
+     "via": "DCA",
+     "symbol": "PIPAX"
+    },
+    {
+     "line": 957,
+     "via": "DXCH",
+     "symbol": "OLDPIPAX"
+    },
+    {
+     "line": 958,
+     "via": "DXCH",
+     "symbol": "RUPTREG1"
+    },
+    {
+     "line": 959,
+     "via": "CA",
+     "symbol": "PIPAZ"
+    },
+    {
+     "line": 960,
+     "via": "XCH",
+     "symbol": "OLDPIPAZ"
+    },
+    {
+     "line": 961,
+     "via": "XCH",
+     "symbol": "RUPTREG3"
+    },
+    {
+     "line": 964,
+     "via": "DCA",
+     "symbol": "TIME2"
+    },
+    {
+     "line": 966,
+     "via": "DXCH",
+     "symbol": "THISTPIP"
+    },
+    {
+     "line": 968,
+     "via": "CA",
+     "symbol": "OLDPIPAX"
+    },
+    {
+     "line": 969,
+     "via": "AD",
+     "symbol": "PIPATMPX"
+    },
+    {
+     "line": 970,
+     "via": "TS",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 971,
+     "via": "CA",
+     "symbol": "OLDPIPAY"
+    },
+    {
+     "line": 972,
+     "via": "AD",
+     "symbol": "PIPATMPY"
+    },
+    {
+     "line": 973,
+     "via": "TS",
+     "symbol": "MPAC +3"
+    },
+    {
+     "line": 974,
+     "via": "CA",
+     "symbol": "OLDPIPAZ"
+    },
+    {
+     "line": 975,
+     "via": "AD",
+     "symbol": "PIPATMPZ"
+    },
+    {
+     "line": 976,
+     "via": "TS",
+     "symbol": "MPAC +5"
+    },
+    {
+     "line": 978,
+     "via": "CS",
+     "symbol": "OLDPIPAX"
+    },
+    {
+     "line": 979,
+     "via": "AD",
+     "symbol": "TEMX"
+    },
+    {
+     "line": 980,
+     "via": "AD",
+     "symbol": "RUPTREG1"
+    },
+    {
+     "line": 981,
+     "via": "TS",
+     "symbol": "DELVROD"
+    },
+    {
+     "line": 982,
+     "via": "CS",
+     "symbol": "OLDPIPAY"
+    },
+    {
+     "line": 983,
+     "via": "AD",
+     "symbol": "TEMY"
+    },
+    {
+     "line": 984,
+     "via": "AD",
+     "symbol": "RUPTREG2"
+    },
+    {
+     "line": 985,
+     "via": "TS",
+     "symbol": "DELVROD +2"
+    },
+    {
+     "line": 986,
+     "via": "CS",
+     "symbol": "OLDPIPAZ"
+    },
+    {
+     "line": 987,
+     "via": "AD",
+     "symbol": "TEMZ"
+    },
+    {
+     "line": 988,
+     "via": "AD",
+     "symbol": "RUPTREG3"
+    },
+    {
+     "line": 989,
+     "via": "TS",
+     "symbol": "DELVROD +4"
+    },
+    {
+     "line": 992,
+     "via": "TS",
+     "symbol": "MPAC +1"
+    },
+    {
+     "line": 993,
+     "via": "TS",
+     "symbol": "MPAC +4"
+    },
+    {
+     "line": 994,
+     "via": "TS",
+     "symbol": "MPAC +6"
+    },
+    {
+     "line": 995,
+     "via": "TS",
+     "symbol": "TEMX"
+    },
+    {
+     "line": 996,
+     "via": "TS",
+     "symbol": "TEMY"
+    },
+    {
+     "line": 997,
+     "via": "TS",
+     "symbol": "TEMZ"
+    },
+    {
+     "line": 999,
+     "via": "TS",
+     "symbol": "MODE"
+    },
+    {
+     "line": 1003,
+     "via": "interpretive operand",
+     "symbol": "THISTPIP"
+    },
+    {
+     "line": 1005,
+     "via": "interpretive operand",
+     "symbol": "PIPTIME"
+    },
+    {
+     "line": 1009,
+     "via": "interpretive operand",
+     "symbol": "GDT/2"
+    },
+    {
+     "line": 1011,
+     "via": "interpretive operand",
+     "symbol": "VBIAS"
+    },
+    {
+     "line": 1013,
+     "via": "interpretive operand",
+     "symbol": "V"
+    },
+    {
+     "line": 1017,
+     "via": "interpretive operand",
+     "symbol": "R"
+    },
+    {
+     "line": 1022,
+     "via": "STODL",
+     "symbol": "HDOTDISP"
+    },
+    {
+     "line": 1026,
+     "via": "interpretive operand",
+     "symbol": "HDOTDISP"
+    },
+    {
+     "line": 1029,
+     "via": "interpretive operand",
+     "symbol": "/LAND/"
+    },
+    {
+     "line": 1030,
+     "via": "STODL",
+     "symbol": "HCALC1"
+    },
+    {
+     "line": 1031,
+     "via": "interpretive operand",
+     "symbol": "HDOTDISP"
+    },
+    {
+     "line": 1033,
+     "via": "interpretive operand",
+     "symbol": "VDGVERT"
+    },
+    {
+     "line": 1034,
+     "via": "interpretive operand",
+     "symbol": "TAUROD"
+    },
+    {
+     "line": 1036,
+     "via": "interpretive operand",
+     "symbol": "GDT/2"
+    },
+    {
+     "line": 1048,
+     "via": "STOVL",
+     "symbol": "/AFC/"
+    },
+    {
+     "line": 1049,
+     "via": "interpretive operand",
+     "symbol": "DELVROD"
+    },
+    {
+     "line": 1052,
+     "via": "interpretive operand",
+     "symbol": "VBIAS"
+    },
+    {
+     "line": 1054,
+     "via": "interpretive operand",
+     "symbol": "THISTPIP"
+    },
+    {
+     "line": 1056,
+     "via": "interpretive operand",
+     "symbol": "LASTTPIP"
+    },
+    {
+     "line": 1057,
+     "via": "interpretive operand",
+     "symbol": "THISTPIP"
+    },
+    {
+     "line": 1058,
+     "via": "STODL",
+     "symbol": "LASTTPIP"
+    },
+    {
+     "line": 1062,
+     "via": "interpretive operand",
+     "symbol": "FWEIGHT"
+    },
+    {
+     "line": 1065,
+     "via": "interpretive operand",
+     "symbol": "MASS"
+    },
+    {
+     "line": 1074,
+     "via": "interpretive operand",
+     "symbol": "LAG/TAU"
+    },
+    {
+     "line": 1075,
+     "via": "interpretive operand",
+     "symbol": "/AFC/"
+    },
+    {
+     "line": 1077,
+     "via": "interpretive operand",
+     "symbol": "MAXFORCE"
+    },
+    {
+     "line": 1078,
+     "via": "interpretive operand",
+     "symbol": "MASS"
+    },
+    {
+     "line": 1080,
+     "via": "interpretive operand",
+     "symbol": "MINFORCE"
+    },
+    {
+     "line": 1081,
+     "via": "interpretive operand",
+     "symbol": "MASS"
+    },
+    {
+     "line": 1094,
+     "via": "STODL",
+     "symbol": "/AFC/"
+    },
+    {
+     "line": 1096,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 1103,
+     "via": "interpretive operand",
+     "symbol": "DELVS"
+    },
+    {
+     "line": 1105,
+     "via": "interpretive operand",
+     "symbol": "R"
+    },
+    {
+     "line": 1107,
+     "via": "interpretive operand",
+     "symbol": "HDOTDISP"
+    },
+    {
+     "line": 1110,
+     "via": "STORE",
+     "symbol": "VHORIZ"
+    },
+    {
+     "line": 1130,
+     "via": "XCH",
+     "symbol": "BANKRUPT"
+    },
+    {
+     "line": 1132,
+     "via": "QXCH",
+     "symbol": "QRUPT"
+    },
+    {
+     "line": 1142,
+     "via": "TS",
+     "symbol": "ELVIRA"
+    },
+    {
+     "line": 1144,
+     "via": "TS",
+     "symbol": "ZERLINA"
+    },
+    {
+     "line": 1152,
+     "via": "TS",
+     "symbol": "ZERLINA"
+    },
+    {
+     "line": 1159,
+     "via": "XCH",
+     "symbol": "ELVIRA"
+    },
+    {
+     "line": 1161,
+     "via": "CCS",
+     "symbol": "ELVIRA"
+    },
+    {
+     "line": 1167,
+     "via": "CCS",
+     "symbol": "ZERLINA"
+    },
+    {
+     "line": 1184,
+     "via": "ADS",
+     "symbol": "AZINCR1"
+    },
+    {
+     "line": 1189,
+     "via": "ADS",
+     "symbol": "AZINCR1"
+    },
+    {
+     "line": 1194,
+     "via": "ADS",
+     "symbol": "ELINCR1"
+    },
+    {
+     "line": 1199,
+     "via": "ADS",
+     "symbol": "ELINCR1"
+    },
+    {
+     "line": 1227,
+     "via": "ADS",
+     "symbol": "RODCOUNT"
+    },
+    {
+     "line": 1273,
+     "via": "QXCH",
+     "symbol": "RETROOT"
+    },
+    {
+     "line": 1274,
+     "via": "TS",
+     "symbol": "PWRPTR"
+    },
+    {
+     "line": 1275,
+     "via": "DXCH",
+     "symbol": "MPAC +3"
+    },
+    {
+     "line": 1277,
+     "via": "TS",
+     "symbol": "DERPTR"
+    },
+    {
+     "line": 1278,
+     "via": "TS",
+     "symbol": "MPAC +5"
+    },
+    {
+     "line": 1279,
+     "via": "CCS",
+     "symbol": "MPAC +4"
+    },
+    {
+     "line": 1280,
+     "via": "TS",
+     "symbol": "MPAC +6"
+    },
+    {
+     "line": 1282,
+     "via": "TS",
+     "symbol": "MODE"
+    },
+    {
+     "line": 1286,
+     "via": "DCA",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 1287,
+     "via": "DXCH",
+     "symbol": "ROOTPS"
+    },
+    {
+     "line": 1288,
+     "via": "INDEX",
+     "symbol": "MPAC +3"
+    },
+    {
+     "line": 1293,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 1294,
+     "via": "DXCH",
+     "symbol": "DXCRIT"
+    },
+    {
+     "line": 1299,
+     "via": "INDEX",
+     "symbol": "PWRPTR"
+    },
+    {
+     "line": 1301,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 1303,
+     "via": "CA",
+     "symbol": "MPAC +4"
+    },
+    {
+     "line": 1305,
+     "via": "TS",
+     "symbol": "PWRCNT"
+    },
+    {
+     "line": 1309,
+     "via": "INDEX",
+     "symbol": "PWRPTR"
+    },
+    {
+     "line": 1311,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 1312,
+     "via": "INDEX",
+     "symbol": "DERPTR"
+    },
+    {
+     "line": 1315,
+     "via": "ADS",
+     "symbol": "PWRPTR"
+    },
+    {
+     "line": 1317,
+     "via": "ADS",
+     "symbol": "DERPTR"
+    },
+    {
+     "line": 1318,
+     "via": "CCS",
+     "symbol": "PWRCNT"
+    },
+    {
+     "line": 1323,
+     "via": "DCA",
+     "symbol": "ROOTPS"
+    },
+    {
+     "line": 1324,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 1326,
+     "via": "DCA",
+     "symbol": "MPAC +5"
+    },
+    {
+     "line": 1330,
+     "via": "DCA",
+     "symbol": "ROOTPS"
+    },
+    {
+     "line": 1331,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 1332,
+     "via": "DXCH",
+     "symbol": "BUF"
+    },
+    {
+     "line": 1334,
+     "via": "DCA",
+     "symbol": "MPAC +3"
+    },
+    {
+     "line": 1341,
+     "via": "DCS",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 1342,
+     "via": "DAS",
+     "symbol": "ROOTPS"
+    },
+    {
+     "line": 1348,
+     "via": "DCS",
+     "symbol": "DXCRIT"
+    },
+    {
+     "line": 1349,
+     "via": "DAS",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 1351,
+     "via": "CA",
+     "symbol": "MODE"
+    },
+    {
+     "line": 1354,
+     "via": "indirect TC",
+     "symbol": "RETROOT"
+    },
+    {
+     "line": 1356,
+     "via": "INCR",
+     "symbol": "MODE"
+    },
+    {
+     "line": 1357,
+     "via": "CCS",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 1361,
+     "via": "CCS",
+     "symbol": "MPAC +1"
+    },
+    {
+     "line": 1365,
+     "via": "DXCH",
+     "symbol": "ROOTPS"
+    },
+    {
+     "line": 1366,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 1367,
+     "via": "CA",
+     "symbol": "MODE"
+    },
+    {
+     "line": 1368,
+     "via": "TS",
+     "symbol": "MPAC +2"
+    },
+    {
+     "line": 1369,
+     "via": "INDEX",
+     "symbol": "RETROOT"
+    },
+    {
+     "line": 1372,
+     "via": "ADRES",
+     "symbol": "DERCOFN -3"
+    },
+    {
+     "line": 1378,
+     "via": "INDEX",
+     "symbol": "WCHPHASE"
+    },
+    {
+     "line": 1380,
+     "via": "INDEX",
+     "symbol": "FIXLOC"
+    },
+    {
+     "line": 1381,
+     "via": "TS",
+     "symbol": "X1"
+    },
+    {
+     "line": 1384,
+     "via": "CA",
+     "symbol": "TTF/8"
+    },
+    {
+     "line": 1387,
+     "via": "DXCH",
+     "symbol": "TTFDISP"
+    },
+    {
+     "line": 1392,
+     "via": "CA",
+     "symbol": "TCGFAPPR"
+    },
+    {
+     "line": 1397,
+     "via": "AD",
+     "symbol": "TTF/8"
+    },
+    {
+     "line": 1407,
+     "via": "TS",
+     "symbol": "TREDES"
+    },
+    {
+     "line": 1408,
+     "via": "CS",
+     "symbol": "TREDES"
+    },
+    {
+     "line": 1409,
+     "via": "ADS",
+     "symbol": "TREDES"
+    },
+    {
+     "line": 1426,
+     "via": "TS",
+     "symbol": "PHSNAME3"
+    },
+    {
+     "line": 1435,
+     "via": "alias",
+     "symbol": "RBRFG"
+    },
+    {
+     "line": 1436,
+     "via": "alias",
+     "symbol": "VBRFG"
+    },
+    {
+     "line": 1437,
+     "via": "alias",
+     "symbol": "ABRFG"
+    },
+    {
+     "line": 1438,
+     "via": "alias",
+     "symbol": "VBRFG*"
+    },
+    {
+     "line": 1439,
+     "via": "alias",
+     "symbol": "ABRFG*"
+    },
+    {
+     "line": 1440,
+     "via": "alias",
+     "symbol": "JBRFG*"
+    },
+    {
+     "line": 1447,
+     "via": "ADRES",
+     "symbol": "TABLTTF +3"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS>EXECUTIVE:call",
+   "source": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS",
+   "target": "Luminary099/EXECUTIVE",
+   "type": "call",
+   "weight": 1,
+   "sites": [
+    {
+     "line": 935,
+     "via": "TC",
+     "symbol": "FINDVAC"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS>EXECUTIVE:jump",
+   "source": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS",
+   "target": "Luminary099/EXECUTIVE",
+   "type": "jump",
+   "weight": 2,
+   "sites": [
+    {
+     "line": 854,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    },
+    {
+     "line": 881,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS>THE_LUNAR_LANDING:bank",
+   "source": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS",
+   "target": "Luminary099/THE_LUNAR_LANDING",
+   "type": "bank",
+   "weight": 1,
+   "sites": [
+    {
+     "line": 739,
+     "via": "POSTJUMP",
+     "symbol": "DDUMCALC"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS>THROTTLE_CONTROL_ROUTINES:call",
+   "source": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS",
+   "target": "Luminary099/THROTTLE_CONTROL_ROUTINES",
+   "type": "call",
+   "weight": 1,
+   "sites": [
+    {
+     "line": 822,
+     "via": "TC",
+     "symbol": "THROTTLE"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS>THROTTLE_CONTROL_ROUTINES:bank",
+   "source": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS",
+   "target": "Luminary099/THROTTLE_CONTROL_ROUTINES",
+   "type": "bank",
+   "weight": 1,
+   "sites": [
+    {
+     "line": 1098,
+     "via": "BANKCALL",
+     "symbol": "THROTTLE +3"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS>WAITLIST:call",
+   "source": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS",
+   "target": "Luminary099/WAITLIST",
+   "type": "call",
+   "weight": 3,
+   "sites": [
+    {
+     "line": 945,
+     "via": "TC",
+     "symbol": "TWIDDLE"
+    },
+    {
+     "line": 1146,
+     "via": "TC",
+     "symbol": "TWIDDLE"
+    },
+    {
+     "line": 1154,
+     "via": "TC",
+     "symbol": "VARDELAY"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS>WAITLIST:jump",
+   "source": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS",
+   "target": "Luminary099/WAITLIST",
+   "type": "jump",
+   "weight": 5,
+   "sites": [
+    {
+     "line": 939,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 1136,
+     "via": "TCF",
+     "symbol": "RESUME"
+    },
+    {
+     "line": 1148,
+     "via": "TCF",
+     "symbol": "RESUME"
+    },
+    {
+     "line": 1172,
+     "via": "TCF",
+     "symbol": "TASKOVER"
+    },
+    {
+     "line": 1228,
+     "via": "TCF",
+     "symbol": "RESUME"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/THE_LUNAR_LANDING>BURN_BABY_BURN--MASTER_IGNITION_ROUTINE:bank",
+   "source": "Luminary099/THE_LUNAR_LANDING",
+   "target": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE",
+   "type": "bank",
+   "weight": 2,
+   "sites": [
+    {
+     "line": 209,
+     "via": "BANKCALL",
+     "symbol": "STCLOK2"
+    },
+    {
+     "line": 255,
+     "via": "POSTJUMP",
+     "symbol": "BURNBABY"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/THE_LUNAR_LANDING>BURN_BABY_BURN--MASTER_IGNITION_ROUTINE:memory",
+   "source": "Luminary099/THE_LUNAR_LANDING",
+   "target": "Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE",
+   "type": "memory",
+   "weight": 1,
+   "sites": [
+    {
+     "line": 261,
+     "via": "GENADR",
+     "symbol": "P63TABLE"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/THE_LUNAR_LANDING>ERASABLE_ASSIGNMENTS:memory",
+   "source": "Luminary099/THE_LUNAR_LANDING",
+   "target": "Luminary099/ERASABLE_ASSIGNMENTS",
+   "type": "memory",
+   "weight": 60,
+   "sites": [
+    {
+     "line": 47,
+     "via": "TS",
+     "symbol": "WHICH"
+    },
+    {
+     "line": 50,
+     "via": "TS",
+     "symbol": "DVTHRUSH"
+    },
+    {
+     "line": 52,
+     "via": "TS",
+     "symbol": "DVCNTR"
+    },
+    {
+     "line": 55,
+     "via": "TS",
+     "symbol": "WCHPHASE"
+    },
+    {
+     "line": 58,
+     "via": "TS",
+     "symbol": "FLPASS0"
+    },
+    {
+     "line": 80,
+     "via": "interpretive operand",
+     "symbol": "RLS"
+    },
+    {
+     "line": 82,
+     "via": "interpretive operand",
+     "symbol": "TLAND"
+    },
+    {
+     "line": 83,
+     "via": "STCALL",
+     "symbol": "TPIP"
+    },
+    {
+     "line": 86,
+     "via": "interpretive operand",
+     "symbol": "REFSMMAT"
+    },
+    {
+     "line": 87,
+     "via": "STCALL",
+     "symbol": "LAND"
+    },
+    {
+     "line": 90,
+     "via": "interpretive operand",
+     "symbol": "TLAND"
+    },
+    {
+     "line": 95,
+     "via": "interpretive operand",
+     "symbol": "NIGNLOOP"
+    },
+    {
+     "line": 98,
+     "via": "STOVL",
+     "symbol": "CG"
+    },
+    {
+     "line": 100,
+     "via": "STOVL",
+     "symbol": "CG +6"
+    },
+    {
+     "line": 102,
+     "via": "STODL",
+     "symbol": "CG +14"
+    },
+    {
+     "line": 104,
+     "via": "STOVL",
+     "symbol": "DELTAH"
+    },
+    {
+     "line": 106,
+     "via": "STODL",
+     "symbol": "UNFC/2"
+    },
+    {
+     "line": 108,
+     "via": "STORE",
+     "symbol": "TTF/8"
+    },
+    {
+     "line": 112,
+     "via": "STOVL",
+     "symbol": "PIPTIME1"
+    },
+    {
+     "line": 115,
+     "via": "interpretive operand",
+     "symbol": "REFSMMAT"
+    },
+    {
+     "line": 116,
+     "via": "STCALL",
+     "symbol": "R"
+    },
+    {
+     "line": 118,
+     "via": "STCALL",
+     "symbol": "GDT/2"
+    },
+    {
+     "line": 135,
+     "via": "TS",
+     "symbol": "NIGNLOOP"
+    },
+    {
+     "line": 138,
+     "via": "interpretive operand",
+     "symbol": "VGU"
+    },
+    {
+     "line": 139,
+     "via": "interpretive operand",
+     "symbol": "KIGNX/B4"
+    },
+    {
+     "line": 141,
+     "via": "interpretive operand",
+     "symbol": "VGU"
+    },
+    {
+     "line": 143,
+     "via": "interpretive operand",
+     "symbol": "RIGNZ"
+    },
+    {
+     "line": 144,
+     "via": "interpretive operand",
+     "symbol": "RGU"
+    },
+    {
+     "line": 146,
+     "via": "interpretive operand",
+     "symbol": "RGU"
+    },
+    {
+     "line": 148,
+     "via": "interpretive operand",
+     "symbol": "KIGNY/B8"
+    },
+    {
+     "line": 150,
+     "via": "interpretive operand",
+     "symbol": "RGU"
+    },
+    {
+     "line": 152,
+     "via": "interpretive operand",
+     "symbol": "RIGNX"
+    },
+    {
+     "line": 153,
+     "via": "interpretive operand",
+     "symbol": "KIGNX/B4"
+    },
+    {
+     "line": 155,
+     "via": "interpretive operand",
+     "symbol": "VGU"
+    },
+    {
+     "line": 157,
+     "via": "interpretive operand",
+     "symbol": "VIGN"
+    },
+    {
+     "line": 158,
+     "via": "interpretive operand",
+     "symbol": "KIGNV/B4"
+    },
+    {
+     "line": 165,
+     "via": "interpretive operand",
+     "symbol": "PIPTIME1"
+    },
+    {
+     "line": 176,
+     "via": "interpretive operand",
+     "symbol": "PIPTIME1"
+    },
+    {
+     "line": 177,
+     "via": "STOVL",
+     "symbol": "TET"
+    },
+    {
+     "line": 180,
+     "via": "STOVL",
+     "symbol": "RCV"
+    },
+    {
+     "line": 182,
+     "via": "STCALL",
+     "symbol": "VCV"
+    },
+    {
+     "line": 188,
+     "via": "interpretive operand",
+     "symbol": "ZOOMTIME"
+    },
+    {
+     "line": 192,
+     "via": "STOVL",
+     "symbol": "TIG"
+    },
+    {
+     "line": 193,
+     "via": "interpretive operand",
+     "symbol": "V"
+    },
+    {
+     "line": 195,
+     "via": "interpretive operand",
+     "symbol": "R"
+    },
+    {
+     "line": 197,
+     "via": "interpretive operand",
+     "symbol": "LAND"
+    },
+    {
+     "line": 198,
+     "via": "STOVL",
+     "symbol": "OUTOFPLN"
+    },
+    {
+     "line": 199,
+     "via": "interpretive operand",
+     "symbol": "UNFC/2"
+    },
+    {
+     "line": 200,
+     "via": "STORE",
+     "symbol": "R60VSAVE"
+    },
+    {
+     "line": 214,
+     "via": "interpretive operand",
+     "symbol": "QMAJ"
+    },
+    {
+     "line": 218,
+     "via": "interpretive operand",
+     "symbol": "R60VSAVE"
+    },
+    {
+     "line": 219,
+     "via": "STOVL",
+     "symbol": "POINTVSM"
+    },
+    {
+     "line": 221,
+     "via": "STORE",
+     "symbol": "SCAXIS"
+    },
+    {
+     "line": 302,
+     "via": "interpretive operand",
+     "symbol": "RN"
+    },
+    {
+     "line": 303,
+     "via": "STODL",
+     "symbol": "ALPHAV"
+    },
+    {
+     "line": 304,
+     "via": "interpretive operand",
+     "symbol": "PIPTIME"
+    },
+    {
+     "line": 310,
+     "via": "interpretive operand",
+     "symbol": "RN"
+    },
+    {
+     "line": 312,
+     "via": "interpretive operand",
+     "symbol": "PIPTIME"
+    },
+    {
+     "line": 315,
+     "via": "STORE",
+     "symbol": "RLS"
+    },
+    {
+     "line": 328,
+     "via": "STCALL",
+     "symbol": "GSAV"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/THE_LUNAR_LANDING>EXECUTIVE:jump",
+   "source": "Luminary099/THE_LUNAR_LANDING",
+   "target": "Luminary099/EXECUTIVE",
+   "type": "jump",
+   "weight": 1,
+   "sites": [
+    {
+     "line": 210,
+     "via": "TCF",
+     "symbol": "ENDOFJOB"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/THE_LUNAR_LANDING>LUNAR_LANDING_GUIDANCE_EQUATIONS:interpretive",
+   "source": "Luminary099/THE_LUNAR_LANDING",
+   "target": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS",
+   "type": "interpretive",
+   "weight": 1,
+   "sites": [
+    {
+     "line": 119,
+     "via": "STCALL",
+     "symbol": "?GUIDSUB"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/THROTTLE_CONTROL_ROUTINES>ERASABLE_ASSIGNMENTS:memory",
+   "source": "Luminary099/THROTTLE_CONTROL_ROUTINES",
+   "target": "Luminary099/ERASABLE_ASSIGNMENTS",
+   "type": "memory",
+   "weight": 60,
+   "sites": [
+    {
+     "line": 37,
+     "via": "CA",
+     "symbol": "ABDELV"
+    },
+    {
+     "line": 41,
+     "via": "QXCH",
+     "symbol": "RTNHOLD"
+    },
+    {
+     "line": 43,
+     "via": "DXCH",
+     "symbol": "FP"
+    },
+    {
+     "line": 45,
+     "via": "DCA",
+     "symbol": "/AFC/"
+    },
+    {
+     "line": 47,
+     "via": "TS",
+     "symbol": "FC"
+    },
+    {
+     "line": 48,
+     "via": "DXCH",
+     "symbol": "FCODD"
+    },
+    {
+     "line": 52,
+     "via": "CS",
+     "symbol": "TTHROT"
+    },
+    {
+     "line": 53,
+     "via": "AD",
+     "symbol": "TIME1"
+    },
+    {
+     "line": 60,
+     "via": "DCA",
+     "symbol": "FWEIGHT"
+    },
+    {
+     "line": 61,
+     "via": "DAS",
+     "symbol": "FP"
+    },
+    {
+     "line": 72,
+     "via": "DCA",
+     "symbol": "LOWCRIT"
+    },
+    {
+     "line": 73,
+     "via": "DXCH",
+     "symbol": "L*WCR*T"
+    },
+    {
+     "line": 78,
+     "via": "TS",
+     "symbol": "PIFPSET"
+    },
+    {
+     "line": 79,
+     "via": "CS",
+     "symbol": "H*GHCR*T"
+    },
+    {
+     "line": 80,
+     "via": "AD",
+     "symbol": "FCOLD"
+    },
+    {
+     "line": 83,
+     "via": "CS",
+     "symbol": "L*WCR*T"
+    },
+    {
+     "line": 84,
+     "via": "AD",
+     "symbol": "FCODD"
+    },
+    {
+     "line": 87,
+     "via": "CA",
+     "symbol": "FP"
+    },
+    {
+     "line": 91,
+     "via": "AD",
+     "symbol": "FP"
+    },
+    {
+     "line": 94,
+     "via": "CS",
+     "symbol": "H*GHCR*T"
+    },
+    {
+     "line": 95,
+     "via": "AD",
+     "symbol": "FCODD"
+    },
+    {
+     "line": 100,
+     "via": "DXCH",
+     "symbol": "FCODD"
+    },
+    {
+     "line": 102,
+     "via": "TS",
+     "symbol": "PIFPSET"
+    },
+    {
+     "line": 116,
+     "via": "DCA",
+     "symbol": "FCODD"
+    },
+    {
+     "line": 117,
+     "via": "TS",
+     "symbol": "FCOLD"
+    },
+    {
+     "line": 118,
+     "via": "DXCH",
+     "symbol": "PIF"
+    },
+    {
+     "line": 121,
+     "via": "DCS",
+     "symbol": "FP"
+    },
+    {
+     "line": 122,
+     "via": "DAS",
+     "symbol": "PIF"
+    },
+    {
+     "line": 124,
+     "via": "CA",
+     "symbol": "PIF"
+    },
+    {
+     "line": 125,
+     "via": "AD",
+     "symbol": "PIFPSET"
+    },
+    {
+     "line": 126,
+     "via": "TS",
+     "symbol": "PSEUDO55"
+    },
+    {
+     "line": 127,
+     "via": "TS",
+     "symbol": "THRUST"
+    },
+    {
+     "line": 131,
+     "via": "CA",
+     "symbol": "TIME1"
+    },
+    {
+     "line": 132,
+     "via": "TS",
+     "symbol": "TTHROT"
+    },
+    {
+     "line": 146,
+     "via": "CA",
+     "symbol": "THISTPIP +1"
+    },
+    {
+     "line": 147,
+     "via": "TS",
+     "symbol": "BUF"
+    },
+    {
+     "line": 149,
+     "via": "CS",
+     "symbol": "MODREG"
+    },
+    {
+     "line": 154,
+     "via": "CA",
+     "symbol": "PIPTIME +1"
+    },
+    {
+     "line": 155,
+     "via": "TS",
+     "symbol": "BUF"
+    },
+    {
+     "line": 163,
+     "via": "LXCH",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 164,
+     "via": "CS",
+     "symbol": "BUF"
+    },
+    {
+     "line": 165,
+     "via": "AD",
+     "symbol": "TIME1"
+    },
+    {
+     "line": 173,
+     "via": "MP",
+     "symbol": "PIF"
+    },
+    {
+     "line": 175,
+     "via": "DXCH",
+     "symbol": "FWEIGHT"
+    },
+    {
+     "line": 176,
+     "via": "CCS",
+     "symbol": "PIF"
+    },
+    {
+     "line": 181,
+     "via": "MP",
+     "symbol": "PIF"
+    },
+    {
+     "line": 183,
+     "via": "DV",
+     "symbol": "BUF +1"
+    },
+    {
+     "line": 185,
+     "via": "DAS",
+     "symbol": "FWEIGHT"
+    },
+    {
+     "line": 187,
+     "via": "indirect TC",
+     "symbol": "RTNHOLD"
+    },
+    {
+     "line": 192,
+     "via": "TS",
+     "symbol": "PIFPSET"
+    },
+    {
+     "line": 194,
+     "via": "TS",
+     "symbol": "FCOLD"
+    },
+    {
+     "line": 195,
+     "via": "TS",
+     "symbol": "PIF"
+    },
+    {
+     "line": 197,
+     "via": "QXCH",
+     "symbol": "RTNHOLD"
+    },
+    {
+     "line": 203,
+     "via": "QXCH",
+     "symbol": "BUF"
+    },
+    {
+     "line": 204,
+     "via": "DXCH",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 206,
+     "via": "ADRES",
+     "symbol": "MASS"
+    },
+    {
+     "line": 210,
+     "via": "CA",
+     "symbol": "MPAC"
+    },
+    {
+     "line": 214,
+     "via": "indirect TC",
+     "symbol": "BUF"
+    },
+    {
+     "line": 215,
+     "via": "DXCH",
+     "symbol": "MPAC +1"
+    },
+    {
+     "line": 216,
+     "via": "indirect TC",
+     "symbol": "BUF"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/THROTTLE_CONTROL_ROUTINES>LUNAR_LANDING_GUIDANCE_EQUATIONS:call",
+   "source": "Luminary099/THROTTLE_CONTROL_ROUTINES",
+   "target": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS",
+   "type": "call",
+   "weight": 1,
+   "sites": [
+    {
+     "line": 114,
+     "via": "TC",
+     "symbol": "FASTCHNG"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/THROTTLE_CONTROL_ROUTINES>LUNAR_LANDING_GUIDANCE_EQUATIONS:memory",
+   "source": "Luminary099/THROTTLE_CONTROL_ROUTINES",
+   "target": "Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS",
+   "type": "memory",
+   "weight": 1,
+   "sites": [
+    {
+     "line": 150,
+     "via": "AD",
+     "symbol": "DEC66"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/WAITLIST>ALARM_AND_ABORT:call",
+   "source": "Luminary099/WAITLIST",
+   "target": "Luminary099/ALARM_AND_ABORT",
+   "type": "call",
+   "weight": 2,
+   "sites": [
+    {
+     "line": 335,
+     "via": "TC",
+     "symbol": "BAILOUT1"
+    },
+    {
+     "line": 562,
+     "via": "TC",
+     "symbol": "POODOO1"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/WAITLIST>ERASABLE_ASSIGNMENTS:memory",
+   "source": "Luminary099/WAITLIST",
+   "target": "Luminary099/ERASABLE_ASSIGNMENTS",
+   "type": "memory",
+   "weight": 82,
+   "sites": [
+    {
+     "line": 131,
+     "via": "TS",
+     "symbol": "WAITEXIT"
+    },
+    {
+     "line": 133,
+     "via": "INDEX",
+     "symbol": "WAITEXIT"
+    },
+    {
+     "line": 135,
+     "via": "TS",
+     "symbol": "WAITADR"
+    },
+    {
+     "line": 142,
+     "via": "DXCH",
+     "symbol": "WAITEXIT"
+    },
+    {
+     "line": 158,
+     "via": "TS",
+     "symbol": "WAITADR"
+    },
+    {
+     "line": 164,
+     "via": "TS",
+     "symbol": "WAITEXIT"
+    },
+    {
+     "line": 181,
+     "via": "CCS",
+     "symbol": "IMUCADR"
+    },
+    {
+     "line": 203,
+     "via": "TS",
+     "symbol": "WAITBANK"
+    },
+    {
+     "line": 208,
+     "via": "CS",
+     "symbol": "TIME3"
+    },
+    {
+     "line": 225,
+     "via": "AD",
+     "symbol": "LST1"
+    },
+    {
+     "line": 238,
+     "via": "XCH",
+     "symbol": "TIME3"
+    },
+    {
+     "line": 245,
+     "via": "XCH",
+     "symbol": "LST1"
+    },
+    {
+     "line": 246,
+     "via": "XCH",
+     "symbol": "LST1 +1"
+    },
+    {
+     "line": 247,
+     "via": "XCH",
+     "symbol": "LST1 +2"
+    },
+    {
+     "line": 248,
+     "via": "XCH",
+     "symbol": "LST1 +3"
+    },
+    {
+     "line": 249,
+     "via": "XCH",
+     "symbol": "LST1 +4"
+    },
+    {
+     "line": 250,
+     "via": "XCH",
+     "symbol": "LST1 +5"
+    },
+    {
+     "line": 251,
+     "via": "XCH",
+     "symbol": "LST1 +6"
+    },
+    {
+     "line": 252,
+     "via": "XCH",
+     "symbol": "LST1 +7"
+    },
+    {
+     "line": 254,
+     "via": "CA",
+     "symbol": "WAITADR"
+    },
+    {
+     "line": 258,
+     "via": "DXCH",
+     "symbol": "LST2"
+    },
+    {
+     "line": 259,
+     "via": "DXCH",
+     "symbol": "LST2 +2"
+    },
+    {
+     "line": 260,
+     "via": "DXCH",
+     "symbol": "LST2 +4"
+    },
+    {
+     "line": 261,
+     "via": "DXCH",
+     "symbol": "LST2 +6"
+    },
+    {
+     "line": 262,
+     "via": "DXCH",
+     "symbol": "LST2 +8D"
+    },
+    {
+     "line": 263,
+     "via": "DXCH",
+     "symbol": "LST2 +10D"
+    },
+    {
+     "line": 264,
+     "via": "DXCH",
+     "symbol": "LST2 +12D"
+    },
+    {
+     "line": 265,
+     "via": "DXCH",
+     "symbol": "LST2 +14D"
+    },
+    {
+     "line": 266,
+     "via": "DXCH",
+     "symbol": "LST2 +16D"
+    },
+    {
+     "line": 275,
+     "via": "AD",
+     "symbol": "LST1 +1"
+    },
+    {
+     "line": 282,
+     "via": "AD",
+     "symbol": "LST1 +2"
+    },
+    {
+     "line": 289,
+     "via": "AD",
+     "symbol": "LST1 +3"
+    },
+    {
+     "line": 296,
+     "via": "AD",
+     "symbol": "LST1 +4"
+    },
+    {
+     "line": 303,
+     "via": "AD",
+     "symbol": "LST1 +5"
+    },
+    {
+     "line": 310,
+     "via": "AD",
+     "symbol": "LST1 +6"
+    },
+    {
+     "line": 318,
+     "via": "AD",
+     "symbol": "LST1 +7"
+    },
+    {
+     "line": 334,
+     "via": "DXCH",
+     "symbol": "WAITEXIT"
+    },
+    {
+     "line": 348,
+     "via": "TS",
+     "symbol": "WAITTEMP"
+    },
+    {
+     "line": 354,
+     "via": "AD",
+     "symbol": "WAITTEMP"
+    },
+    {
+     "line": 356,
+     "via": "ADS",
+     "symbol": "LST1 -1"
+    },
+    {
+     "line": 358,
+     "via": "CS",
+     "symbol": "WAITTEMP"
+    },
+    {
+     "line": 382,
+     "via": "TS",
+     "symbol": "BANKRUPT"
+    },
+    {
+     "line": 384,
+     "via": "QXCH",
+     "symbol": "QRUPT"
+    },
+    {
+     "line": 387,
+     "via": "XCH",
+     "symbol": "LST1 +7"
+    },
+    {
+     "line": 388,
+     "via": "XCH",
+     "symbol": "LST1 +6"
+    },
+    {
+     "line": 389,
+     "via": "XCH",
+     "symbol": "LST1 +5"
+    },
+    {
+     "line": 390,
+     "via": "XCH",
+     "symbol": "LST1 +4"
+    },
+    {
+     "line": 391,
+     "via": "XCH",
+     "symbol": "LST1 +3"
+    },
+    {
+     "line": 392,
+     "via": "XCH",
+     "symbol": "LST1 +2"
+    },
+    {
+     "line": 393,
+     "via": "XCH",
+     "symbol": "LST1 +1"
+    },
+    {
+     "line": 394,
+     "via": "XCH",
+     "symbol": "LST1"
+    },
+    {
+     "line": 396,
+     "via": "ADS",
+     "symbol": "TIME3"
+    },
+    {
+     "line": 397,
+     "via": "TS",
+     "symbol": "RUPTAGN"
+    },
+    {
+     "line": 399,
+     "via": "TS",
+     "symbol": "RUPTAGN"
+    },
+    {
+     "line": 403,
+     "via": "DXCH",
+     "symbol": "LST2 +16D"
+    },
+    {
+     "line": 404,
+     "via": "DXCH",
+     "symbol": "LST2 +14D"
+    },
+    {
+     "line": 405,
+     "via": "DXCH",
+     "symbol": "LST2 +12D"
+    },
+    {
+     "line": 406,
+     "via": "DXCH",
+     "symbol": "LST2 +10D"
+    },
+    {
+     "line": 407,
+     "via": "DXCH",
+     "symbol": "LST2 +8D"
+    },
+    {
+     "line": 408,
+     "via": "DXCH",
+     "symbol": "LST2 +6"
+    },
+    {
+     "line": 409,
+     "via": "DXCH",
+     "symbol": "LST2 +4"
+    },
+    {
+     "line": 410,
+     "via": "DXCH",
+     "symbol": "LST2 +2"
+    },
+    {
+     "line": 411,
+     "via": "DXCH",
+     "symbol": "LST2"
+    },
+    {
+     "line": 424,
+     "via": "CCS",
+     "symbol": "RUPTAGN"
+    },
+    {
+     "line": 429,
+     "via": "CA",
+     "symbol": "BANKRUPT"
+    },
+    {
+     "line": 434,
+     "via": "QXCH",
+     "symbol": "QRUPT"
+    },
+    {
+     "line": 435,
+     "via": "CA",
+     "symbol": "BANKRUPT"
+    },
+    {
+     "line": 437,
+     "via": "DXCH",
+     "symbol": "ARUPT"
+    },
+    {
+     "line": 481,
+     "via": "DXCH",
+     "symbol": "LONGTIME"
+    },
+    {
+     "line": 487,
+     "via": "DXCH",
+     "symbol": "LONGCADR"
+    },
+    {
+     "line": 500,
+     "via": "LXCH",
+     "symbol": "LONGEXIT +1"
+    },
+    {
+     "line": 503,
+     "via": "TS",
+     "symbol": "LONGEXIT"
+    },
+    {
+     "line": 505,
+     "via": "CA",
+     "symbol": "LONGTIME"
+    },
+    {
+     "line": 510,
+     "via": "CA",
+     "symbol": "LONGTIME +1"
+    },
+    {
+     "line": 518,
+     "via": "DAS",
+     "symbol": "LONGTIME"
+    },
+    {
+     "line": 520,
+     "via": "CCS",
+     "symbol": "LONGTIME +1"
+    },
+    {
+     "line": 529,
+     "via": "CCS",
+     "symbol": "LONGTIME"
+    },
+    {
+     "line": 537,
+     "via": "ADS",
+     "symbol": "LONGTIME +1"
+    },
+    {
+     "line": 543,
+     "via": "DXCH",
+     "symbol": "LONGEXIT"
+    },
+    {
+     "line": 555,
+     "via": "DXCH",
+     "symbol": "LONGCADR"
+    },
+    {
+     "line": 559,
+     "via": "DXCH",
+     "symbol": "LONGEXIT"
+    },
+    {
+     "line": 561,
+     "via": "DXCH",
+     "symbol": "WAITEXIT"
+    }
+   ]
+  },
+  {
+   "id": "Luminary099/WAITLIST>EXECUTIVE:call",
+   "source": "Luminary099/WAITLIST",
+   "target": "Luminary099/EXECUTIVE",
+   "type": "call",
+   "weight": 1,
+   "sites": [
+    {
+     "line": 188,
+     "via": "TC",
+     "symbol": "NOVAC"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apollo 11:RE Code Map</title>
+  <meta name="description" content="Explore how the Apollo 11 lunar module's guidance software fits together, file by file.">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <div class="title">
+      <img class="logo" src="logo.svg" alt="" width="96" height="96">
+      <div>
+        <h1>Apollo 11:RE Code Map</h1>
+        <p id="subtitle">Loading…</p>
+      </div>
+    </div>
+    <div class="search">
+      <label class="visually-hidden" for="search">Find a file or routine</label>
+      <input id="search" type="search" placeholder="Find a file or routine" autocomplete="off"
+             role="combobox" aria-expanded="false" aria-controls="results">
+      <ul id="results" role="listbox" aria-label="Matches" hidden></ul>
+    </div>
+  </header>
+
+  <div id="filters" role="group" aria-label="Show or hide dependency types"></div>
+
+  <main>
+    <div id="stage">
+      <p class="visually-hidden">Made by Sh4hEeR</p>
+      <div id="graph" role="img" aria-label="Dependency graph. Use the search box to open a file with the keyboard."></div>
+      <div id="tooltip" hidden></div>
+      <div class="zoom" role="group" aria-label="View">
+        <button id="zoom-in" aria-label="Zoom in">+</button>
+        <button id="zoom-out" aria-label="Zoom out">−</button>
+      </div>
+      <ul id="legend" aria-label="File colors"></ul>
+    </div>
+    <aside id="panel" aria-label="Details" tabindex="-1" inert></aside>
+  </main>
+
+  <div id="key-info" role="tooltip" hidden></div>
+
+  <script src="vendor/cytoscape.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
